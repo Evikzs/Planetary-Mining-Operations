@@ -4,6 +4,7 @@ import type { System } from '../engine';
 import { take } from '../inventory';
 import { residentsBySection } from './housing';
 import { releaseGoods } from '../finance/books';
+import { modifiersOf } from '../research/modifiers';
 
 export type Need = 'air' | 'water' | 'food';
 
@@ -39,9 +40,11 @@ export const needsSystem: System = {
     for (const section of state.sections) {
       const r = residents.get(section.id) ?? 0;
       const met: NeedsMet = { ...ALL_MET, power: section.power.factor };
+      const { needs } = modifiersOf(state, section.owner);
       for (const { need, good, kgPerDay } of NEEDS) {
         if (r === 0) continue;
-        const due = (r * kgPerDay * ctx.dtMinutes) / 1440 + (section.consumeRemainder[good] ?? 0);
+        const perDay = r * kgPerDay * needs;
+        const due = (perDay * ctx.dtMinutes) / 1440 + (section.consumeRemainder[good] ?? 0);
         const stock = section.depot[good] ?? 0;
         met[need] = due > 0 ? Math.min(1, stock / due) : 1;
         if (stock >= due) {
@@ -54,7 +57,7 @@ export const needsSystem: System = {
           releaseGoods(state, section.owner, good, stock, 'lifeSupport');
           section.consumeRemainder[good] = 0;
         }
-        const daysLeft = (section.depot[good] ?? 0) / (r * kgPerDay);
+        const daysLeft = (section.depot[good] ?? 0) / perDay;
         if (daysLeft < 3 && !section.shortageWarned[need]) {
           section.shortageWarned[need] = true;
           ctx.events.push({

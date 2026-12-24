@@ -8,6 +8,9 @@ export function formatMoney(cents: number): string {
   return cents < 0 ? `−${text}` : text;
 }
 
+/** A monthly rate as '3.2%' or '2.95%'. */
+export const formatRate = (rate: number): string => `${Number((rate * 100).toFixed(2))}%`;
+
 /** A change as '+2.1%' or '−3.4%', with a true minus sign. */
 export const formatChange = (change: number): string =>
   `${change < 0 ? '−' : '+'}${Math.abs(change * 100).toFixed(1)}%`;

@@ -1,8 +1,7 @@
 import { useState } from 'preact/hooks';
 import type { Command } from '../../sim/commands';
-import { loanRate } from '../../sim/finance/credit';
 import type { FinanceView } from '../../sim/views';
-import { formatMoney } from '../format';
+import { formatMoney, formatRate } from '../format';
 import { Choices } from './Choices';
 
 type Term = '3' | '6' | '12';
@@ -18,7 +17,7 @@ export function LoanForm(props: { finance: FinanceView; run: (cmd: Command) => P
   const [amount, setAmount] = useState('');
   const [term, setTerm] = useState<Term>('6');
   const cents = Math.round(Number(amount) * 100);
-  const rate = loanRate(finance.rating);
+  const rate = finance.loanRate;
   const ok = rate !== null && Number.isSafeInteger(cents) && cents > 0;
   return (
     <form
@@ -49,7 +48,7 @@ export function LoanForm(props: { finance: FinanceView; run: (cmd: Command) => P
       <p class="meta">
         {rate === null
           ? 'Lenders give no credit at rating D.'
-          : `${(rate * 100).toFixed(1)}% a month at rating ${finance.rating}. You can borrow up to ${formatMoney(finance.borrowingRoomCents)} more.`}
+          : `${formatRate(rate)} a month at rating ${finance.rating}. You can borrow up to ${formatMoney(finance.borrowingRoomCents)} more.`}
       </p>
       <button type="submit" class="action" disabled={!ok}>
         Take loan

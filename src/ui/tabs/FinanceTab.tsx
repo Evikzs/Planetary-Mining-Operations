@@ -16,7 +16,7 @@ import { PriceChart } from '../components/PriceChart';
 import { ShareOrderForm } from '../components/ShareOrderForm';
 import { StatementTable, type StatementRow } from '../components/StatementTable';
 import { Trend } from '../components/Trend';
-import { formatChange, formatMoney, formatNumber } from '../format';
+import { formatChange, formatMoney, formatNumber, formatRate } from '../format';
 
 export const nameOf = (snap: UiSnapshot) => (id: CompanyId) =>
   id === PLAYER ? 'You' : (snap.companies.find((c) => c.id === id)?.name ?? 'A rival');
@@ -135,7 +135,7 @@ function Debt({ f }: { f: FinanceView }) {
           <li key={l.id}>
             <span>
               <span class="num">{formatMoney(l.principalCents)}</span> at{' '}
-              {formatNumber(l.ratePerMonth * 100, 1)}% a month
+              {formatRate(l.ratePerMonth)} a month
               <span class="meta">Due {formatGameDate(l.dueTick).slice(0, 10)}</span>
             </span>
             <button

@@ -1,8 +1,10 @@
+import { levelOutput } from '../../data/balance';
 import { BUILDINGS, RECIPES } from '../../data/buildings';
 import type { GoodId } from '../../data/goods';
 import type { StepContext, System } from '../engine';
 import { add, take } from '../inventory';
 import { staffing, workforceProductivity } from '../people/jobs';
+import { modifiersAt } from '../research/modifiers';
 import type { Building, GameState } from '../state';
 import { worldOf } from '../world/luna';
 import { nominalOutputTph, outputCapsKg } from './buffers';
@@ -47,7 +49,8 @@ function emit(b: Building, g: GoodId, kgFloat: number): number {
 
 /** Runs one building's extraction or recipe. Returns true when full output buffers stopped it. */
 function produce(state: GameState, b: Building, ctx: StepContext): boolean {
-  const nominal = nominalOutputTph(state, b);
+  const mods = modifiersAt(state, b.sectionId);
+  const nominal = nominalOutputTph(state, b, mods);
   const goods = Object.keys(nominal) as GoodId[];
   if (goods.length === 0) return false;
   const hours = ctx.dtMinutes / 60;
@@ -56,14 +59,15 @@ function produce(state: GameState, b: Building, ctx: StepContext): boolean {
   // Inputs limit the scale (recipes only).
   const recipe = b.recipeId && BUILDINGS[b.type].extractTph === 0 ? RECIPES[b.recipeId] : null;
   const inputs = recipe ? (Object.entries(recipe.inputs) as [GoodId, number][]) : [];
-  const level = nominal[goods[0]!]! / (recipe ? recipe.outputs[goods[0]!]! : 1);
+  // Better processing makes more from the same inputs: only leaner recipes use less.
+  const use = levelOutput(b.level) * mods.inputs;
   for (const [g, t] of inputs) {
-    const need = t * level * 1000 * hours;
+    const need = t * use * 1000 * hours;
     scale = Math.min(scale, (b.input[g] ?? 0) / need);
   }
 
   // Output space limits the scale.
-  const caps = outputCapsKg(state, b);
+  const caps = outputCapsKg(state, b, nominal);
   let blocked = false;
   for (const g of goods) {
     const perUnit = nominal[g]! * 1000 * hours;
@@ -77,7 +81,7 @@ function produce(state: GameState, b: Building, ctx: StepContext): boolean {
 
   const owner = buildingOwner(state, b);
   for (const [g, t] of inputs) {
-    const used = Math.min(b.input[g] ?? 0, emit(b, g, t * level * 1000 * hours * scale));
+    const used = Math.min(b.input[g] ?? 0, emit(b, g, t * use * 1000 * hours * scale));
     take(b.input, g, used);
     if (owner !== null) releaseGoods(state, owner, g, used, 'materials');
   }

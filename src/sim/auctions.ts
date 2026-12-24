@@ -12,6 +12,7 @@ import type { System } from './engine';
 import type { SimEvent } from './events';
 import { cashOut } from './finance/books';
 import { payDue } from './finance/credit';
+import { modifiersOf } from './research/modifiers';
 import { returnSection, takeOverSection } from './rivals/solvency';
 import { createRng, deriveSeed } from './rng';
 import { newId, type GameState } from './state';
@@ -42,12 +43,19 @@ export interface Auction {
   priceCents: number | null;
 }
 
-/** What a bid counts for: its amount times a reputation bonus (spec 7.8). */
-export const bidScore = (amountCents: number, reputation: number): number =>
-  amountCents * (1 + reputation / 200);
+/** What a bid counts for: its amount times a reputation bonus (spec 7.8) and a researched one. */
+export const bidScore = (amountCents: number, reputation: number, bonus = 0): number =>
+  amountCents * (1 + reputation / 200 + bonus);
 
 const reputationOf = (state: GameState, co: CompanyId) =>
   companyOf(state, co)?.reputation.luna ?? 0;
+
+const scoreOf = (state: GameState, co: CompanyId, amountCents: number) =>
+  bidScore(amountCents, reputationOf(state, co), modifiersOf(state, co).bidWeight);
+
+/** What it costs a company to put a section up for auction. */
+export const listingFeeCents = (state: GameState, co: CompanyId): number =>
+  Math.round(AUCTION.listingFeeCents * modifiersOf(state, co).lotFee);
 
 /** The leading bid: the highest score, the earlier bid on a tie. */
 export function leadingBid(a: Auction): Bid | undefined {
@@ -64,7 +72,7 @@ export function minBidCents(state: GameState, a: Auction, co: CompanyId): number
     lead.score + AUCTION.minIncrementCents,
     lead.score * (1 + AUCTION.minIncrementPct),
   );
-  return Math.ceil(need / (1 + reputationOf(state, co) / 200));
+  return Math.ceil(need / scoreOf(state, co, 1));
 }
 
 const isOpenOn = (state: GameState, sectionId: number) =>
@@ -111,7 +119,7 @@ function bid(
   a.bids.push({
     companyId: co,
     amountCents,
-    score: bidScore(amountCents, reputationOf(state, co)),
+    score: scoreOf(state, co, amountCents),
     tick: state.tick,
   });
   // Soft close: a late bid gives everyone 30 more ticks, never past the longest run.
@@ -168,9 +176,8 @@ export function openAuction(state: GameState, sectionId: number, actor: CompanyI
   ) {
     return fail('AUCTION_LIMIT');
   }
-  if (
-    !cashOut(state, actor, AUCTION.listingFeeCents, { to: 'expense', line: 'fees' }, 'operating')
-  ) {
+  const fee = listingFeeCents(state, actor);
+  if (!cashOut(state, actor, fee, { to: 'expense', line: 'fees' }, 'operating')) {
     return fail('INSUFFICIENT_CASH');
   }
   openLot(state, { kind: 'section', sectionId }, actor, AUCTION.reserveCents, state.pendingEvents);

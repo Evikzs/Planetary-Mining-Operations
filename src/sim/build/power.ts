@@ -2,6 +2,7 @@ import { BUILDINGS } from '../../data/buildings';
 import { levelOutput, levelPower } from '../../data/balance';
 import type { System } from '../engine';
 import { staffing } from '../people/jobs';
+import { modifiersAt } from '../research/modifiers';
 import type { Building, GameState } from '../state';
 
 export interface SectionPower {
@@ -21,12 +22,13 @@ export function sectionPower(state: GameState, sectionId: number): Omit<SectionP
   let supplyKw = 0;
   let demandKw = 0;
   let depotOnly = true;
+  const { powerUse } = modifiersAt(state, sectionId);
   for (const b of state.buildings) {
     if (b.sectionId !== sectionId || !working(b)) continue;
     if (b.type !== 'depot') depotOnly = false;
     const kw = BUILDINGS[b.type].powerKw;
     if (kw > 0) supplyKw += kw * levelOutput(b.level) * staffing(state, b);
-    else demandKw += -kw * levelPower(b.level);
+    else demandKw += -kw * levelPower(b.level) * powerUse[b.type];
   }
   // A depot alone draws nothing, so a section just won does not open with a brownout.
   if (depotOnly) demandKw = 0;

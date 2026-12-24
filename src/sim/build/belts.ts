@@ -9,6 +9,7 @@ import { worldOf } from '../world/luna';
 import { inputTargetsKg } from './buffers';
 import { hubDir, sectionState, storageCapKg } from './sections';
 import { PLAYER } from '../companies';
+import { modifiersAt, type Modifiers } from '../research/modifiers';
 
 export interface Batch {
   enterTick: number;
@@ -37,8 +38,8 @@ export interface Belt {
   targetId?: number;
 }
 
-export function beltCapacityKgPerTick(level: number): number {
-  return Math.round((BELT_CAPACITY_TPH * levelOutput(level) * 1000) / 60);
+export function beltCapacityKgPerTick(level: number, factor = 1): number {
+  return Math.round((BELT_CAPACITY_TPH * levelOutput(level) * factor * 1000) / 60);
 }
 
 function slerp(a: Vec3, b: Vec3, t: number): Vec3 {
@@ -117,7 +118,13 @@ interface Ends {
   put(g: GoodId, kg: number): void;
 }
 
-function ends(state: GameState, belt: Belt, b: Building, lane: 'out' | 'in'): Ends {
+function ends(
+  state: GameState,
+  belt: Belt,
+  b: Building,
+  lane: 'out' | 'in',
+  mods: Modifiers,
+): Ends {
   const depot = sectionState(state, belt.sectionId)!.depot;
   if (lane === 'out') {
     return {
@@ -125,7 +132,7 @@ function ends(state: GameState, belt: Belt, b: Building, lane: 'out' | 'in'): En
       put: (g, kg) => addKg(depot, g, kg),
     };
   }
-  const targets = inputTargetsKg(b);
+  const targets = inputTargetsKg(state, b, mods);
   return {
     space: (g) => Math.max(0, (targets[g] ?? 0) - (b.input[g] ?? 0)),
     put: (g, kg) => addKg(b.input, g, kg),
@@ -152,10 +159,11 @@ function nextLoad(
   belt: Belt,
   b: Building,
   lane: 'out' | 'in',
+  mods: Modifiers,
 ): [GoodId, number][] {
   if (lane === 'out') return largestFirst(Object.entries(b.output) as [GoodId, number][]);
   const depot = sectionState(state, belt.sectionId)!.depot;
-  const targets = inputTargetsKg(b);
+  const targets = inputTargetsKg(state, b, mods);
   return largestFirst(
     (Object.entries(targets) as [GoodId, number][]).map(([g, target]) => [
       g,
@@ -168,15 +176,22 @@ function source(state: GameState, belt: Belt, b: Building, lane: 'out' | 'in'): 
   return lane === 'out' ? b.output : sectionState(state, belt.sectionId)!.depot;
 }
 
-function stepLane(state: GameState, belt: Belt, b: Building, lane: 'out' | 'in', ctx: StepContext) {
+function stepLane(
+  state: GameState,
+  belt: Belt,
+  b: Building,
+  lane: 'out' | 'in',
+  ctx: StepContext,
+  mods: Modifiers,
+) {
   const l = belt[lane];
-  const dest = ends(state, belt, b, lane);
+  const dest = ends(state, belt, b, lane, mods);
   const wasJammed = l.jammed;
-  const cap = beltCapacityKgPerTick(b.level);
+  const cap = beltCapacityKgPerTick(b.level, mods.belts);
   if (ctx.mode === 'fine') {
     l.jammed = deliver(l, dest, state.tick, false);
     if (!l.jammed && l.batches.length < belt.transitTicks + 1) {
-      const [load] = nextLoad(state, belt, b, lane);
+      const [load] = nextLoad(state, belt, b, lane, mods);
       if (load) {
         const kg = Math.min(cap, load[1]);
         take(source(state, belt, b, lane), load[0], kg);
@@ -192,7 +207,7 @@ function stepLane(state: GameState, belt: Belt, b: Building, lane: 'out' | 'in',
     l.jammed = deliver(l, dest, state.tick, true);
     let budget = cap * ctx.dtMinutes;
     if (!l.jammed) {
-      for (const [g, available] of nextLoad(state, belt, b, lane)) {
+      for (const [g, available] of nextLoad(state, belt, b, lane, mods)) {
         const kg = Math.min(budget, available, dest.space(g));
         if (kg <= 0) continue;
         take(source(state, belt, b, lane), g, kg);
@@ -211,11 +226,13 @@ function stepLane(state: GameState, belt: Belt, b: Building, lane: 'out' | 'in',
 export const beltsSystem: System = {
   id: 'belts',
   step(state, ctx) {
+    const byId = new Map(state.buildings.map((b) => [b.id, b]));
     for (const belt of state.belts) {
-      const b = state.buildings.find((x) => x.id === belt.buildingId);
+      const b = byId.get(belt.buildingId);
       if (!b || b.status === 'constructing' || b.status === 'upgrading') continue;
-      stepLane(state, belt, b, 'out', ctx);
-      stepLane(state, belt, b, 'in', ctx);
+      const mods = modifiersAt(state, belt.sectionId);
+      stepLane(state, belt, b, 'out', ctx, mods);
+      stepLane(state, belt, b, 'in', ctx, mods);
     }
   },
 };

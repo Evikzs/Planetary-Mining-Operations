@@ -15,6 +15,7 @@ import {
   type CompanyId,
 } from '../companies';
 import { presentCrew, releaseWorkers } from '../people/jobs';
+import { modifiersOf } from '../research/modifiers';
 import { newId, type GameState } from '../state';
 import { worldOf } from '../world/luna';
 import { connectToNetwork } from '../world/roads';
@@ -185,9 +186,15 @@ function progress(state: GameState, c: Contract, hours: number): void {
   }
 }
 
+/** What a contract pays a company, its contract law included. */
+export const contractCents = (state: GameState, c: Contract, co: CompanyId): number =>
+  Math.round(c.rewardCents * modifiersOf(state, co).contracts);
+
 function complete(state: GameState, ctx: StepContext, c: Contract): void {
   c.status = 'completed';
   const holder = c.holder ?? PLAYER;
+  // The record keeps what was paid.
+  c.rewardCents = contractCents(state, c, holder);
   cashIn(state, holder, c.rewardCents, { to: 'revenue', line: 'contracts' }, 'operating');
   if (holder === PLAYER) state.stats.incomeCents += c.rewardCents;
   changeReputation(state, holder, c.repGain);

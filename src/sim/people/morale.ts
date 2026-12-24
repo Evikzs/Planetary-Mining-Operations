@@ -4,6 +4,7 @@ import type { System } from '../engine';
 import { ALL_MET, type NeedsMet } from './needs';
 import { SKILL_OF } from './store';
 import { buildingOwner, PLAYER } from '../companies';
+import { modifiersOf } from '../research/modifiers';
 
 /** The part of a target that depends only on the home: base, housing quality and needs met. */
 function homePart(quality: number, m: NeedsMet): number {
@@ -41,14 +42,14 @@ export const moraleSystem: System = {
     // the sums keep targetMorale's order, so results match it to the bit.
     const homeless = homePart(0, ALL_MET);
     const atHome = new Float64Array(state.nextId).fill(homeless);
-    // Wage morale and the unpaid malus come from the company that houses each worker.
-    const standard = { wage: SKILL_OF.map(() => WAGE_LEVEL.standard.morale), unpaid: 0 };
+    // Wage morale, the unpaid malus and research come from the company that houses each worker.
+    const standard = { wage: SKILL_OF.map(() => WAGE_LEVEL.standard.morale), company: 0 };
     const terms = new Map(
       state.companies.map((c) => [
         c.id,
         {
           wage: SKILL_OF.map((s) => WAGE_LEVEL[c.wageLevel[s]].morale),
-          unpaid: c.payrollShortfall ? MORALE.unpaid : 0,
+          company: (c.payrollShortfall ? MORALE.unpaid : 0) + modifiersOf(state, c.id).morale,
         },
       ]),
     );
@@ -72,7 +73,7 @@ export const moraleSystem: System = {
       const t =
         (home >= 0 ? atHome[home]! : homeless) +
         own.wage[p.skill[i]!]! +
-        own.unpaid +
+        own.company +
         longCommute(p.commuteMin[i]!);
       const target = Math.min(100, Math.max(0, t));
       const m = p.morale[i]!;

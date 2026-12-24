@@ -1,4 +1,4 @@
-import { levelOutput, NEEDS_KG_PER_DAY, upgradeCost } from '../src/data/balance';
+import { levelOutput, NEEDS_KG_PER_DAY, scaledCost, upgradeCost } from '../src/data/balance';
 import { AUCTION } from '../src/data/auctions';
 import { BUILDINGS, RECIPES, type BuildingTypeId, type RecipeId } from '../src/data/buildings';
 import { MIN_LOAN_CENTS } from '../src/data/finance';
@@ -14,6 +14,7 @@ import { loansOf } from '../src/sim/finance/credit';
 import { balance } from '../src/sim/ledger';
 import { housingCapacity, residentsBySection } from '../src/sim/people/housing';
 import { slotsPerShift, staffing } from '../src/sim/people/jobs';
+import { modifiersOf } from '../src/sim/research/modifiers';
 import { headroomCents, sectionValueCents } from '../src/sim/rivals/valuation';
 import type { Building, GameState, SectionState } from '../src/sim/state';
 import { worldOf } from '../src/sim/world/luna';
@@ -166,16 +167,16 @@ function build(s: GameState, plan: Plan): Command[] {
     )
     .find((p) => p !== undefined);
   if (!plot) return [];
-  const def = BUILDINGS[plan.type];
+  const cost = scaledCost(BUILDINGS[plan.type].cost, modifiersOf(s, PLAYER).build);
   const sec = s.sections.find((x) => x.id === plot.sectionId)!;
-  const missing = (Object.entries(def.cost.materials) as [GoodId, number][])
+  const missing = (Object.entries(cost.materials) as [GoodId, number][])
     .map(([g, t]) => [g, t * 1000 - stock(sec, g)] as const)
     .filter(([, kg]) => kg > 0);
   if (!missing.length) {
-    if (cash(s) >= def.cost.cents + CASH_FLOOR) {
+    if (cash(s) >= cost.cents + CASH_FLOOR) {
       return [{ t: 'build', plotId: plot.id, type: plan.type, recipeId: plan.recipeId }];
     }
-    return borrow(s, def.cost.cents + CASH_FLOOR - cash(s));
+    return borrow(s, cost.cents + CASH_FLOOR - cash(s));
   }
   return missing
     .filter(([g]) => !hasOrder(s, g, 'buy'))
@@ -343,8 +344,9 @@ function power(s: GameState): Command[] {
     );
     const smallest = [...arrays].sort((a, b) => a.level - b.level || a.id - b.id)[0];
     const def = BUILDINGS.solarArray;
-    const cost = plot ? def.cost : smallest && upgradeCost(def, smallest.level);
-    if (!cost) continue;
+    const base = plot ? def.cost : smallest && upgradeCost(def, smallest.level);
+    if (!base) continue;
+    const cost = scaledCost(base, modifiersOf(s, PLAYER).build);
     const short = (Object.entries(cost.materials) as [GoodId, number][]).filter(
       ([g, t]) => stock(sec, g) < t * 1000,
     );

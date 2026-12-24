@@ -14,6 +14,7 @@ import { NO_POWER } from './power';
 import { ALL_MET } from '../people/needs';
 import type { Plot } from '../world/types';
 import type { CompanyId } from '../companies';
+import { modifiersAt } from '../research/modifiers';
 
 export function sectionState(state: GameState, sectionId: number): SectionState | undefined {
   return state.sections.find((s) => s.id === sectionId);
@@ -31,10 +32,11 @@ export function gridFor(state: GameState, sectionId: number): SectionGrid {
 /** Depot plus warehouses, in kg. */
 export function storageCapKg(state: GameState, sectionId: number): number {
   let cap = 0;
+  const { storage } = modifiersAt(state, sectionId);
   for (const b of state.buildings) {
     if (b.sectionId !== sectionId || b.status === 'constructing') continue;
     const t = BUILDINGS[b.type].storageT;
-    if (t > 0) cap += Math.round(t * levelOutput(b.level) * 1000);
+    if (t > 0) cap += Math.round(t * levelOutput(b.level) * storage * 1000);
   }
   return cap;
 }

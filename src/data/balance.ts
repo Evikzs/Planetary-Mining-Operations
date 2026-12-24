@@ -17,6 +17,16 @@ export function upgradeCost(def: BuildingDef, level: number): BuildingDef['cost'
   return { cents: Math.round(def.cost.cents * k), materials };
 }
 
+/** A build's or upgrade's cost under a company's build modifier, materials to the kilogram. */
+export function scaledCost(cost: BuildingDef['cost'], k: number): BuildingDef['cost'] {
+  if (k === 1) return cost;
+  const materials: BuildingDef['cost']['materials'] = {};
+  for (const [g, t] of Object.entries(cost.materials)) {
+    materials[g as GoodId] = Math.round(t * k * 1000) / 1000;
+  }
+  return { cents: Math.round(cost.cents * k), materials };
+}
+
 export const upgradeHours = (def: BuildingDef, level: number) => def.buildHours * 0.5 * level;
 
 export const START_CASH_CENTS = 25_000_000;

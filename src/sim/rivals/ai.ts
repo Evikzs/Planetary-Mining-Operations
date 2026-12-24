@@ -1,5 +1,5 @@
 import { AUCTION } from '../../data/auctions';
-import { levelOutput, WAGE_LEVEL, type WageLevel } from '../../data/balance';
+import { levelOutput, scaledCost, WAGE_LEVEL, type WageLevel } from '../../data/balance';
 import {
   BUILDINGS,
   RECIPES,
@@ -10,13 +10,13 @@ import {
 import { ARCHETYPES, OFFER_WAIT_HOURS, type ArchetypeWeights } from '../../data/companies';
 import { MIN_LOAN_CENTS } from '../../data/finance';
 import { GOODS, type GoodId } from '../../data/goods';
-import { leadingBid, minBidCents, type Auction } from '../auctions';
+import { leadingBid, listingFeeCents, minBidCents, type Auction } from '../auctions';
 import type { Command, CommandResult } from '../commands';
 import { cashAccount, type Archetype, type CompanyId, type CompanyState } from '../companies';
 import { maxActive } from '../contracts/rewards';
 import { applyCommand, type System } from '../engine';
 import { assets, liabilities } from '../finance/books';
-import { borrowingRoomCents, loanRate, loansOf } from '../finance/credit';
+import { borrowingRoomCents, loanRateFor, loansOf } from '../finance/credit';
 import { listingOf, type Listing } from '../finance/shares';
 import { balance } from '../ledger';
 import { housingCapacity } from '../people/housing';
@@ -24,6 +24,7 @@ import { slotsPerShift } from '../people/jobs';
 import { NEEDS } from '../people/needs';
 import { hourlyWageCents } from '../people/payroll';
 import { SKILL_OF } from '../people/store';
+import { modifiersOf } from '../research/modifiers';
 import type { Building, GameState, SectionState } from '../state';
 import { worldOf } from '../world/luna';
 import type { Plot } from '../world/types';
@@ -345,6 +346,10 @@ const crewOf = (type: BuildingTypeId) =>
 /** Workers a company builds for: idle hands and free beds, times how far ahead it builds. */
 const spareCrew = (v: RivalView) => Math.floor((v.idle + Math.max(0, v.freeBeds)) * v.w.expand);
 
+/** What a type costs this company, its research included. */
+const costOf = (v: RivalView, type: BuildingTypeId) =>
+  scaledCost(BUILDINGS[type].cost, modifiersOf(v.state, v.company.id).build);
+
 /** A build when the depot holds its materials; else a limit buy of the first one short. */
 function buildOrBuy(
   v: RivalView,
@@ -354,9 +359,9 @@ function buildOrBuy(
   utility: number,
   why: string,
 ): Option | null {
-  const def = BUILDINGS[type];
+  const cost = costOf(v, type);
   const depot = v.sections.find((s) => s.id === plot.sectionId)!.depot;
-  const short = (Object.entries(def.cost.materials) as [GoodId, number][])
+  const short = (Object.entries(cost.materials) as [GoodId, number][])
     .map(([g, t]) => [g, Math.round(t * 1000) - (depot[g] ?? 0)] as const)
     .find(([, kg]) => kg > 0);
   if (!short) {
@@ -364,7 +369,7 @@ function buildOrBuy(
       cmd: { t: 'build', plotId: plot.id, type, recipeId: recipeId ?? undefined },
       utility,
       why: `${why} ${plot.id}`,
-      costCents: def.cost.cents,
+      costCents: cost.cents,
       crew: crewOf(type),
     };
   }
@@ -415,9 +420,9 @@ const housing: OptionSource = (v) => {
 
 /** Materials for a build at market value: what a building really costs. */
 function buildCostCents(v: RivalView, type: BuildingTypeId): number {
-  const def = BUILDINGS[type];
-  let cents = def.cost.cents;
-  for (const [g, t] of Object.entries(def.cost.materials)) {
+  const cost = costOf(v, type);
+  let cents = cost.cents;
+  for (const [g, t] of Object.entries(cost.materials)) {
     cents += goodValueCents(v.state, g as GoodId, Math.round(t * 1000));
   }
   return cents;
@@ -546,7 +551,7 @@ const auctions: OptionSource = (v) => {
           sectionValueCents(state, sid, AUCTION.valueHorizonDays) * v.w.expand -
           AUCTION.reserveCents,
         why: `open ${sid}`,
-        costCents: AUCTION.listingFeeCents,
+        costCents: listingFeeCents(state, co),
       });
     }
   }
@@ -570,7 +575,7 @@ const debt: OptionSource = (v) => {
   const { state, company } = v;
   const co = company.id;
   const out: Option[] = [];
-  const rate = loanRate(company.credit.rating);
+  const rate = loanRateFor(state, co);
   const build = rate === null ? undefined : buildWaitingOnCash(v);
   if (build && rate !== null) {
     const short = (build.costCents ?? 0) + RESERVE_DAYS * v.wagesPerDay - v.cash;

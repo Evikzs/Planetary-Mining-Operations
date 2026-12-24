@@ -13,6 +13,7 @@ import type { System } from '../engine';
 import type { Building, GameState, Priority } from '../state';
 import { indexOfId, SKILL_CODE, SKILL_OF } from './store';
 import { activeCompany, buildingOwner, PLAYER, type CompanyId } from '../companies';
+import { modifiersOf } from '../research/modifiers';
 
 /** Job slots per shift at the building's level. */
 export function slotsPerShift(b: Building): Partial<Record<Skill, number>> {
@@ -149,11 +150,16 @@ export function autoAssign(state: GameState): void {
     }
   }
 
+  const speed = new Map(
+    state.sections.map((s) => [s.id, ROVER_SPEED * modifiersOf(state, s.owner).speed]),
+  );
   for (let i = 0; i < p.count; i++) {
     const job = byId.get(p.job[i]!);
     const home = byId.get(p.home[i]!);
     const route = job && home ? plotRoute(state, job.sectionId, home.plotId, job.plotId) : null;
-    p.commuteMin[i] = route ? route.length / ROVER_SPEED + STOP_DWELL_MINUTES : 0;
+    p.commuteMin[i] = route
+      ? route.length / (speed.get(job!.sectionId) ?? ROVER_SPEED) + STOP_DWELL_MINUTES
+      : 0;
   }
   state.jobsDirty = false;
 }

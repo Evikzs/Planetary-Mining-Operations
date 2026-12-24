@@ -1,5 +1,5 @@
 import { BUILDINGS, type BuildingTypeId, type RecipeId } from '../../data/buildings';
-import { MAX_LEVEL, upgradeCost, upgradeHours } from '../../data/balance';
+import { MAX_LEVEL, scaledCost, upgradeCost, upgradeHours } from '../../data/balance';
 import type { GoodId } from '../../data/goods';
 import { fail, OK, type CommandResult } from '../commands';
 import type { System } from '../engine';
@@ -14,6 +14,7 @@ import { connectToNetwork } from '../world/roads';
 import { createBelt, removeBelt, returnInputs } from './belts';
 import { addBuilding, gridFor, sectionState } from './sections';
 import { cashIn, cashOut, recognize, releaseGoods } from '../finance/books';
+import { modifiersOf } from '../research/modifiers';
 
 const kg = (t: number) => Math.round(t * 1000);
 
@@ -74,17 +75,19 @@ export function build(
   }
   const recipeId = cmd.recipeId ?? def.recipes[0] ?? null;
   if (recipeId !== null && !def.recipes.includes(recipeId)) return fail('INVALID_RECIPE');
-  const cash = cashAccount(actor);
-  if (balance(state.ledger, cash) < def.cost.cents) return fail('INSUFFICIENT_CASH');
-  if (!hasMaterials(section.depot, def.cost.materials)) return fail('INSUFFICIENT_MATERIALS');
+  const { build: k } = modifiersOf(state, actor);
+  const cost = scaledCost(def.cost, k);
+  if (balance(state.ledger, cashAccount(actor)) < cost.cents) return fail('INSUFFICIENT_CASH');
+  if (!hasMaterials(section.depot, cost.materials)) return fail('INSUFFICIENT_MATERIALS');
   const road = connectToNetwork(gridFor(state, plot.sectionId), section.roadNet!, plot.dir, () =>
     newId(state),
   );
   if (!road) return fail('NO_ROAD_ACCESS');
-  cashOut(state, actor, def.cost.cents, { to: 'asset' }, 'investing');
-  const materials = consume(state, actor, section.depot, def.cost.materials);
+  cashOut(state, actor, cost.cents, { to: 'asset' }, 'investing');
+  const materials = consume(state, actor, section.depot, cost.materials);
   const building = addBuilding(state, plot, cmd.type, 'constructing', recipeId);
-  building.costCents = def.cost.cents + materials;
+  building.workHours = def.buildHours * k;
+  building.costCents = cost.cents + materials;
   building.bookCents = building.costCents;
   if (def.belt) createBelt(state, building);
   state.pendingEvents.push({ t: 'constructionStarted', buildingId: building.id, companyId: actor });
@@ -101,7 +104,8 @@ export function upgrade(
   const def = BUILDINGS[b.type];
   if (busy(b)) return fail('BUSY');
   if (b.level >= MAX_LEVEL || def.buildHours === 0) return fail('MAX_LEVEL');
-  const cost = upgradeCost(def, b.level);
+  const { build: k } = modifiersOf(state, actor);
+  const cost = scaledCost(upgradeCost(def, b.level), k);
   const section = sectionState(state, b.sectionId)!;
   const cash = cashAccount(actor);
   if (balance(state.ledger, cash) < cost.cents) return fail('INSUFFICIENT_CASH');
@@ -112,7 +116,7 @@ export function upgrade(
   b.bookCents += spent;
   b.status = 'upgrading';
   b.progress = 0;
-  b.workHours = upgradeHours(def, b.level);
+  b.workHours = upgradeHours(def, b.level) * k;
   state.pendingEvents.push({ t: 'constructionStarted', buildingId: b.id, companyId: actor });
   return OK;
 }

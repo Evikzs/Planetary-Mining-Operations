@@ -21,6 +21,8 @@ import { newId, type GameState } from '../state';
 import { assets, cashIn, cashOut, liabilities, type FlowClass, type Posting } from './books';
 import { balanceSheet, CLOSE_HOOKS, incomeStatement } from './statements';
 import { pricePoints, shockSentiment } from './shares';
+import { RESEARCH } from '../../data/research';
+import { modifiersOf } from '../research/modifiers';
 
 export type Rating = 'AAA' | 'AA' | 'A' | 'BBB' | 'BB' | 'B' | 'CCC' | 'D';
 export const RATINGS: Rating[] = ['AAA', 'AA', 'A', 'BBB', 'BB', 'B', 'CCC', 'D'];
@@ -58,14 +60,24 @@ export const freshCredit = (): CreditState => ({
 
 const HOURS_PER_MONTH = DAYS_PER_LOAN_MONTH * 24;
 
-/** The monthly rate a new loan gets; none at D. */
+/** The monthly rate a rating gets on a new loan; none at D. */
 export function loanRate(rating: Rating): number | null {
   return rating === 'D' ? null : BASE_RATE_PER_MONTH + SPREAD[rating];
 }
 
-/** The rate on debt already owed, which runs on at the CCC rate through a default. */
-const debtRate = (rating: Rating): number =>
-  BASE_RATE_PER_MONTH + SPREAD[rating === 'D' ? 'CCC' : rating];
+/** A rate less what the company's research takes off, never under the floor. */
+const researched = (state: GameState, co: CompanyId, rate: number): number =>
+  Math.max(RESEARCH.minLoanRate, rate + modifiersOf(state, co).loanRate);
+
+/** The monthly rate a company gets on a new loan; none at D. */
+export function loanRateFor(state: GameState, co: CompanyId): number | null {
+  const rate = loanRate(companyOf(state, co)!.credit.rating);
+  return rate === null ? null : researched(state, co, rate);
+}
+
+/** The rate on the credit line and overdue debt, which runs on at CCC through a default. */
+const debtRate = (state: GameState, co: CompanyId, rating: Rating): number =>
+  researched(state, co, loanRate(rating === 'D' ? 'CCC' : rating)!);
 
 const equityOf = (state: GameState, co: CompanyId): number =>
   assets(state, co).total - liabilities(state, co);
@@ -78,7 +90,8 @@ export function loansOf(state: GameState, co: CompanyId): number {
 
 export function creditLimitCents(state: GameState, co: CompanyId): number {
   const c = companyOf(state, co)!;
-  return Math.max(0, Math.floor(LINE_FACTOR[c.credit.rating] * equityOf(state, co)));
+  const factor = LINE_FACTOR[c.credit.rating] * modifiersOf(state, co).credit;
+  return Math.max(0, Math.floor(factor * equityOf(state, co)));
 }
 
 /** How much more a company may borrow: loans and credit together stay within its rating's share of equity. */
@@ -171,7 +184,7 @@ export function takeLoan(
 ): CommandResult {
   const c = activeCompany(state, actor);
   if (!c) return fail('NOT_FOUNDED');
-  const rate = loanRate(c.credit.rating);
+  const rate = loanRateFor(state, actor);
   if (rate === null) return fail('NO_CREDIT');
   if (![3, 6, 12].includes(cmd.months) || !Number.isSafeInteger(cmd.amountCents)) {
     return fail('INVALID_ORDER');
@@ -295,7 +308,8 @@ export const creditSystem: System = {
       for (const l of state.loans)
         if (l.companyId === co) owed += (l.principalCents * l.ratePerMonth) / HOURS_PER_MONTH;
       owed +=
-        ((c.credit.creditDrawnCents + c.credit.overdueCents) * debtRate(c.credit.rating)) /
+        ((c.credit.creditDrawnCents + c.credit.overdueCents) *
+          debtRate(state, co, c.credit.rating)) /
         HOURS_PER_MONTH;
       const whole = Math.floor(owed);
       c.credit.interestRemainder = owed - whole;

@@ -33,7 +33,7 @@ export function OpenAuction({ sectionId }: { sectionId: number }) {
         class="action"
         onClick={() => void run({ t: 'openAuction', sectionId })}
       >
-        Open an auction — {formatMoney(AUCTION.listingFeeCents)}
+        Open an auction — {formatMoney(ui.value?.listingFeeCents ?? AUCTION.listingFeeCents)}
       </button>
       <p class="meta">Reserve {formatMoney(AUCTION.reserveCents)}</p>
       <ErrorText error={error} />

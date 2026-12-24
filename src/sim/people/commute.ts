@@ -13,6 +13,7 @@ import { nextShiftStartTick, shiftAt, shiftStartingAt } from '../clock';
 import type { System } from '../engine';
 import type { Building, GameState } from '../state';
 import { worldOf } from '../world/luna';
+import { modifiersAt } from '../research/modifiers';
 import { forgetCrews } from './jobs';
 import { indexOfId } from './store';
 
@@ -63,6 +64,10 @@ function takeBus(pool: BusPool, now: number, minutes: number): number {
   return depart;
 }
 
+/** Map units a minute the buses of a section's owner drive. */
+const busSpeed = (state: GameState, sectionId: number) =>
+  ROVER_SPEED * modifiersAt(state, sectionId).speed;
+
 interface Load {
   legs: { points: Vec3[] }[];
   stops: { buildingId: number; workerIds: number[] }[];
@@ -73,6 +78,7 @@ interface Load {
  * and a further stop only if the bus still reaches it within the lead time.
  */
 function packLoads(state: GameState, origin: Building, groups: Map<Building, number[]>): Load[] {
+  const speed = busSpeed(state, origin.sectionId);
   const left = new Map<Building, number[]>([...groups].map(([b, ids]) => [b, [...ids]]));
   const loads: Load[] = [];
   while (left.size) {
@@ -91,7 +97,7 @@ function packLoads(state: GameState, origin: Building, groups: Map<Building, num
         }
       }
       if (!next || !route) break;
-      const arrive = minutes + route.length / ROVER_SPEED;
+      const arrive = minutes + route.length / speed;
       if (load.stops.length && arrive > BUS_LEAD_MINUTES) break;
       const ids = left.get(next)!;
       const taken = ids.splice(0, BUS_CAPACITY - riders);
@@ -135,7 +141,7 @@ function makeTrip(state: GameState, origin: Building, kind: Trip['kind'], load: 
     points,
     cum,
     stops: load.stops.map((stop, k) => ({ s: ends[k]!, ...stop, dwell: STOP_DWELL_MINUTES })),
-    speed: ROVER_SPEED,
+    speed: busSpeed(state, origin.sectionId),
     kind,
   };
 }

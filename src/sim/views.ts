@@ -16,7 +16,7 @@ import type { Alert } from './alerts';
 import { productionRateTph } from './build/production';
 import { storageCapKg } from './build/sections';
 import { formatGameDate, shiftAt } from './clock';
-import type { Contract } from './contracts/contracts';
+import { contractCents, type Contract } from './contracts/contracts';
 import { totalKg, type Inventory } from './inventory';
 import { balance } from './ledger';
 import type { Order } from './market/orders';
@@ -26,7 +26,7 @@ import type { NeedsMet } from './people/needs';
 import { indexOfId, SKILL_CODE, SKILL_OF, workerName } from './people/store';
 import type { Building, BuildingStatus, Company, GameState, Priority } from './state';
 import type { CompanyColour } from '../data/companies';
-import { leadingBid, minBidCents, type Auction, type Lot } from './auctions';
+import { leadingBid, listingFeeCents, minBidCents, type Auction, type Lot } from './auctions';
 import {
   activeCompany,
   cashAccount,
@@ -38,7 +38,13 @@ import {
   type CompanyState,
 } from './companies';
 import { assets, liabilities } from './finance/books';
-import { borrowingRoomCents, creditLimitCents, type Loan, type Rating } from './finance/credit';
+import {
+  borrowingRoomCents,
+  creditLimitCents,
+  loanRateFor,
+  type Loan,
+  type Rating,
+} from './finance/credit';
 import { listingOf, type Holding, type Listing, type ShareOrder } from './finance/shares';
 import {
   balanceSheet,
@@ -52,6 +58,7 @@ import {
   type Ratios,
 } from './finance/statements';
 import type { NewsItem } from './news';
+import { modifiersOf } from './research/modifiers';
 import type { BeatId, HintCategory } from './story/beats';
 import { currentLine } from './story/story';
 import { worldOf } from './world/luna';
@@ -118,6 +125,8 @@ export interface FinanceView {
   closed: ClosedMonth[];
   ratios: Ratios;
   rating: Rating;
+  /** The monthly rate a new loan gets; null when nobody lends. */
+  loanRate: number | null;
   loans: Loan[];
   creditDrawnCents: number;
   creditLimitCents: number;
@@ -243,6 +252,10 @@ export interface UiSnapshot {
   shareOrders: ShareOrder[];
   /** Open lots, then the latest 10 closed. */
   auctions: AuctionView[];
+  /** What the player pays to put a section up for auction. */
+  listingFeeCents: number;
+  /** Factor on the cost and time of the player's builds and upgrades. */
+  buildFactor: number;
   news: NewsItem[];
 }
 
@@ -380,6 +393,7 @@ function financeView(state: GameState, c: CompanyState): FinanceView {
     closed: structuredClone(c.books.closed),
     ratios: ratios(state, c.id),
     rating: c.credit.rating,
+    loanRate: loanRateFor(state, c.id),
     loans: state.loans.filter((l) => l.companyId === c.id).map((l) => ({ ...l })),
     creditDrawnCents: c.credit.creditDrawnCents,
     creditLimitCents: creditLimitCents(state, c.id),
@@ -543,7 +557,14 @@ export function buildUiSnapshot(state: GameState): UiSnapshot {
       };
     }),
     orders: state.orders.filter((o) => o.companyId === PLAYER).map((o) => ({ ...o })),
-    contracts: structuredClone(state.contracts.filter(seenByPlayer)),
+    contracts: state.contracts.filter(seenByPlayer).map((c) => ({
+      ...structuredClone(c),
+      // A finished contract keeps what it paid.
+      rewardCents:
+        c.status === 'offered' || c.status === 'active'
+          ? contractCents(state, c, PLAYER)
+          : c.rewardCents,
+    })),
     sites: state.contracts
       .filter((c) => c.holder === PLAYER)
       .flatMap((c) => {
@@ -591,6 +612,8 @@ export function buildUiSnapshot(state: GameState): UiSnapshot {
       .map((h) => ({ ...h })),
     shareOrders: state.shareOrders.filter((o) => o.companyId === PLAYER).map((o) => ({ ...o })),
     auctions: auctionViews(state),
+    listingFeeCents: listingFeeCents(state, PLAYER),
+    buildFactor: modifiersOf(state, PLAYER).build,
     news: structuredClone(state.news),
   };
 }

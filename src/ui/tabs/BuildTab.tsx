@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { motion, selection, ui, world } from '../../client/store';
-import { MAX_LEVEL, upgradeCost, upgradeHours } from '../../data/balance';
+import { MAX_LEVEL, scaledCost, upgradeCost, upgradeHours } from '../../data/balance';
 import { BUILDINGS, RECIPES, SKILLS, type BuildingDef } from '../../data/buildings';
 import {
   BUILDING_STATUS,
@@ -150,6 +150,7 @@ function PlotOptions(props: {
   run: Run;
 }) {
   const { plot, stock, cash, run } = props;
+  const k = ui.value?.buildFactor ?? 1;
   const types = BUILDABLE.filter(
     (d) => d.plot === plot.kind && (!plot.deposit || d.depositGoods.includes(plot.deposit.goodId)),
   );
@@ -180,9 +181,9 @@ function PlotOptions(props: {
                   </button>
                 </div>
                 {purpose && <p>{purpose}</p>}
-                <Needs cost={d.cost} stock={stock} cash={cash} />
+                <Needs cost={scaledCost(d.cost, k)} stock={stock} cash={cash} />
                 <p class="meta">
-                  {powerText(d.powerKw)} {jobsText(d.jobs)} {readyIn(d.buildHours)}
+                  {powerText(d.powerKw)} {jobsText(d.jobs)} {readyIn(d.buildHours * k)}
                 </p>
               </li>
             );
@@ -223,6 +224,7 @@ function BuildingManager(props: {
   run: Run;
 }) {
   const { b, live, stock, cash, run } = props;
+  const k = ui.value?.buildFactor ?? 1;
   const def = BUILDINGS[b.type];
   const status = live?.status ?? b.status;
   const busy = status === 'constructing' || status === 'upgrading';
@@ -246,8 +248,8 @@ function BuildingManager(props: {
               Upgrade
             </button>
           </div>
-          <Needs cost={upgradeCost(def, b.level)} stock={stock} cash={cash} />
-          <p class="meta">{readyIn(upgradeHours(def, b.level))} It stops working until then.</p>
+          <Needs cost={scaledCost(upgradeCost(def, b.level), k)} stock={stock} cash={cash} />
+          <p class="meta">{readyIn(upgradeHours(def, b.level) * k)} It stops working until then.</p>
         </div>
       )}
       {b.level >= MAX_LEVEL && <p>{ERROR_COPY.MAX_LEVEL}</p>}
