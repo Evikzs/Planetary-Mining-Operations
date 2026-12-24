@@ -134,7 +134,7 @@ export const COLONY = {
   startPop: 1200,
   demandExponent: 0.8,
   /** New colonists a completed contract brings, at least and at most. */
-  growthPerContract: [4, 12],
+  growthPerContract: [3, 9],
 } as const;
 export const OFFLINE = {
   capMs: 28_800_000,

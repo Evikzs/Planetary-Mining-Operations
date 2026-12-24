@@ -313,3 +313,9 @@ The first task of the plan clears the ten minors the M2a final review deferred:
 - Jobs for crew, ships and voyages (M4).
 - Consumer goods as a recreation input.
 - Haulers between bodies (M3 freight).
+
+## 10. Tuned numbers
+
+Numbers the balance bot moved away from this design or from M2a, with the reason.
+
+- Colonists per completed contract: 4–12 → 3–9 (`COLONY.growthPerContract`). Rivals that staff their arrays and their homes finish more contracts, so the colony and its prices grew faster, and the player ended a 60-day run above five times the founding value.
