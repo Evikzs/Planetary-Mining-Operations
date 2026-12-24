@@ -3,6 +3,25 @@ import { bidOnNeighbour, foundCompany, gotoGame, openTab } from './helpers';
 
 const snapshot = (page: Page) => page.evaluate(() => window.__pmo.ui()!);
 const RIVAL = 'Tycho Deepworks';
+type NewsWatch = { rivalNews: boolean };
+
+/**
+ * Notes on the page when the shift log names a rival. The log holds three lines, and from the
+ * fifth game day, a minute after founding at 120x, the Authority's unsold lots can fill them for
+ * weeks: a slow runner that only looks at the end sees no rival.
+ */
+const watchRivalNews = (page: Page) =>
+  page.evaluate(() => {
+    const watch = window as unknown as NewsWatch;
+    const log = document.querySelector('[data-testid="news-ticker"]')!;
+    const rivals = window.__pmo.ui()!.companies.filter((c) => c.kind === 'rival');
+    const look = () => {
+      watch.rivalNews ||= rivals.some((c) => log.textContent.includes(c.name));
+    };
+    watch.rivalNews = false;
+    new MutationObserver(look).observe(log, { childList: true, subtree: true });
+    look();
+  });
 
 test('the economy loop: found, win land, borrow, buy shares, read the news, and reload', async ({
   page,
@@ -13,6 +32,7 @@ test('the economy loop: found, win land, borrow, buy shares, read the news, and 
 
   // 1. Found the company; from orbit the legend lists it and five rivals.
   await foundCompany(page);
+  await watchRivalNews(page);
   await page.evaluate(() => window.__pmo.setCamera(0, 0, 200, 0));
   await expect(page.getByRole('list', { name: 'Owners' }).getByRole('listitem')).toHaveCount(6);
 
@@ -46,18 +66,10 @@ test('the economy loop: found, win land, borrow, buy shares, read the news, and 
   await expect(panel.getByText('You hold 100 shares.')).toBeVisible({ timeout: 15_000 });
 
   // 5. Rivals in the news ticker.
-  const rivals = (await snapshot(page)).companies
-    .filter((c) => c.kind === 'rival')
-    .map((c) => c.name);
-  const news = page.getByTestId('news-ticker');
   await expect
-    .poll(
-      async () => {
-        const text = (await news.textContent()) ?? '';
-        return rivals.some((name) => text.includes(name));
-      },
-      { timeout: 30_000 },
-    )
+    .poll(() => page.evaluate(() => (window as unknown as NewsWatch).rivalNews), {
+      timeout: 30_000,
+    })
     .toBe(true);
 
   // 6. Reload: the company, the loan, the holding and both sections come back.
