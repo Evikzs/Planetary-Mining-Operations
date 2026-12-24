@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
+import { perSkill } from '../../../src/data/buildings';
 import { applyCommand, createGame, step } from '../../../src/sim/engine';
 import type { SimEvent } from '../../../src/sim/events';
 import { checkInvariants } from '../../../src/sim/invariants';
 import { balance, transfer } from '../../../src/sim/ledger';
-import { sectionState } from '../../../src/sim/build/sections';
+import { addBuilding, sectionState } from '../../../src/sim/build/sections';
+import { arrivalSkill } from '../../../src/sim/people/migration';
 import { targetMorale } from '../../../src/sim/people/morale';
+import { ALL_MET } from '../../../src/sim/people/needs';
 import { payrollCentsPerHour } from '../../../src/sim/people/payroll';
 import {
   addWorker,
@@ -100,7 +103,7 @@ describe('morale', () => {
     expect(
       targetMorale({
         housingQuality: 5,
-        met: { air: 1, water: 1, food: 1, power: 1 },
+        met: ALL_MET,
         wage: 'standard',
         unpaid: false,
         commuteMin: 30,
@@ -158,13 +161,38 @@ describe('housing', () => {
 });
 
 describe('migration', () => {
+  it('newcomers take the least filled skill with job slots; crew never arrives', () => {
+    const s = founded();
+    const world = worldOf(s);
+    const plot = world.plots.find(
+      (x) =>
+        x.sectionId === home && x.kind === 'build' && !s.buildings.some((b) => b.plotId === x.id),
+    )!;
+    addBuilding(s, plot, 'warehouse', 'active').jobs = { scientist: 1, pilot: 1 };
+    const came: string[] = [];
+    for (let k = 0; k < 40; k++) {
+      const skill = arrivalSkill(s);
+      came.push(skill);
+      addWorker(s.people, {
+        first: 0,
+        last: 0,
+        skill: SKILL_CODE[skill],
+        level: 1,
+        home: quarters(s).id,
+      });
+    }
+    // Nobody holds either skill yet; at the same open share the earlier one comes first.
+    expect(came.slice(0, 6).join()).toBe('scientist,pilot,scientist,pilot,scientist,pilot');
+    expect(came).not.toContain('crew');
+  });
+
   it('arrivals only with free housing and morale ≥ 50', () => {
     const s = founded();
     run(s, 4320);
     expect(s.people.count).toBe(36); // crew quarters hold 36
     const low = founded();
     for (let i = 0; i < low.people.count; i++) low.people.morale[i] = 20;
-    low.companies[0]!.wageLevel = { miner: 'low', technician: 'low', engineer: 'low' };
+    low.companies[0]!.wageLevel = perSkill(() => 'low');
     delete sectionState(low, home)!.depot.hydroponicProduce;
     run(low, 120);
     expect(low.people.count).toBeLessThanOrEqual(33);

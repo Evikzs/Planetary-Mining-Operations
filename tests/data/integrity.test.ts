@@ -5,13 +5,17 @@ import {
   levelOutput,
   levelPower,
   MAX_LEVEL,
+  START_WORKERS,
   upgradeCost,
   upgradeHours,
+  WAGE_CENTS_PER_DAY,
 } from '../../src/data/balance';
-import { BUILDINGS, RECIPES } from '../../src/data/buildings';
+import { BUILDINGS, RECIPES, SKILLS } from '../../src/data/buildings';
+import { SKILL_NAME, SKILL_NAMES } from '../../src/data/copy';
 import { GOOD_IDS, GOODS, type GoodId } from '../../src/data/goods';
 import { FIRST_NAMES, LAST_NAMES } from '../../src/data/names';
 import { RAW_GOODS } from '../../src/sim/world/types';
+import { SUITS } from '../../src/ui/tokens';
 
 const value = (amounts: Partial<Record<GoodId, number>>) =>
   Object.entries(amounts).reduce((sum, [g, t]) => sum + GOODS[g as GoodId].basePriceCents * t, 0);
@@ -51,6 +55,31 @@ describe('data integrity', () => {
       for (const g of b.depositGoods) expect(RAW_GOODS).toContain(g);
       expect(b.extractTph).toBeGreaterThan(0);
     }
+  });
+
+  it('has six skills, each with a wage, a name and a suit of its own', () => {
+    expect(SKILLS).toEqual(['miner', 'technician', 'engineer', 'scientist', 'pilot', 'crew']);
+    expect(WAGE_CENTS_PER_DAY).toEqual({
+      miner: 9000,
+      technician: 13000,
+      engineer: 20000,
+      scientist: 22000,
+      pilot: 16000,
+      crew: 11000,
+    });
+    expect(START_WORKERS).toEqual({
+      miner: 18,
+      technician: 12,
+      engineer: 3,
+      scientist: 0,
+      pilot: 0,
+      crew: 0,
+    });
+    for (const names of [SKILL_NAME, SKILL_NAMES]) {
+      expect(new Set(SKILLS.map((s) => names[s])).size).toBe(6);
+    }
+    expect(SUITS).toHaveLength(6);
+    expect(new Set(SUITS).size).toBe(6);
   });
 
   it('pins level scaling', () => {

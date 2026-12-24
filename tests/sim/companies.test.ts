@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { START_CASH_CENTS } from '../../src/data/balance';
-import { BUILDINGS } from '../../src/data/buildings';
+import { BUILDINGS, perSkill } from '../../src/data/buildings';
 import { productionRateTph, productionSystem } from '../../src/sim/build/production';
 import {
   cashAccount,
@@ -60,7 +60,7 @@ describe('companies', () => {
       kind: 'player',
       status: 'active',
       reputation: { group: 20, luna: 20 },
-      wageLevel: { miner: 'standard', technician: 'standard', engineer: 'standard' },
+      wageLevel: perSkill(() => 'standard'),
       payrollShortfall: false,
     });
     expect(c.charterSectionId).toBe(worldOf(s).foundingSectionId);

@@ -21,6 +21,9 @@ import type { Loan } from './finance/credit';
 import type { Holding, Listing, ShareOrder } from './finance/shares';
 import type { Auction } from './auctions';
 import type { NewsItem } from './news';
+import type { Course } from './people/training';
+import type { Hauler, HaulRoad, HaulRoute } from './haul/haulers';
+import type { Licence, Patent } from './research/state';
 
 export type CompanionId = 'veteran' | 'shipAi' | 'coFounder' | 'pirate';
 
@@ -114,6 +117,15 @@ export interface GameState {
   shareOrders: ShareOrder[];
   /** Open lots and the latest closed ones. */
   auctions: Auction[];
+  /** Every patent ever granted. */
+  patents: Patent[];
+  /** Licences running now. Replaced, never changed in place: see research/modifiers.ts. */
+  licences: Licence[];
+  /** Workers in training, and those who wait for a seat, first come first. */
+  training: Course[];
+  haulRoads: HaulRoad[];
+  haulRoutes: HaulRoute[];
+  haulers: Hauler[];
   /** The latest 30 public events, newest first. */
   news: NewsItem[];
   /** People in the Lunar colony who buy what the market sells. */
@@ -165,6 +177,12 @@ export function createInitialState(seed: number): GameState {
     holdings: [],
     shareOrders: [],
     auctions: [],
+    patents: [],
+    licences: [],
+    training: [],
+    haulRoads: [],
+    haulRoutes: [],
+    haulers: [],
     news: [],
     colonyPop: COLONY.startPop,
     contracts: [],

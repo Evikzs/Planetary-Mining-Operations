@@ -50,8 +50,8 @@ export const kit = {
 
 export type Glow = readonly [string, number];
 
-/** Suit colours of workers by skill: miner, technician, engineer. */
-export const SUITS = ['#e06a26', '#3f8f8a', '#6f86a8'] as const;
+/** Suit colours of workers by skill: miner, technician, engineer, scientist, pilot, crew. */
+export const SUITS = ['#e06a26', '#3f8f8a', '#6f86a8', '#e8e2d6', '#c9a640', '#b98aa0'] as const;
 
 /**
  * Map liveries. The ids are the old poster names, kept because saves hold them; the colours are

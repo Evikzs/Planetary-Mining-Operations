@@ -1,8 +1,8 @@
 import { FIRST_NAMES, LAST_NAMES } from '../../data/names';
-import type { Skill } from '../../data/buildings';
+import { perSkill, SKILLS, type Skill } from '../../data/buildings';
 
-export const SKILL_CODE: Record<Skill, number> = { miner: 0, technician: 1, engineer: 2 };
-export const SKILL_OF: Skill[] = ['miner', 'technician', 'engineer'];
+export const SKILL_CODE: Record<Skill, number> = perSkill((s) => SKILLS.indexOf(s));
+export const SKILL_OF: Skill[] = SKILLS;
 
 /** Workers as parallel typed arrays (structure of arrays). Only the first `count` slots are live. */
 export interface People {

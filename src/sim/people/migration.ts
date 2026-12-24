@@ -1,4 +1,4 @@
-import { SKILLS, type Skill } from '../../data/buildings';
+import { perSkill, SKILLS, type Skill } from '../../data/buildings';
 import { migrationPerDay, MORALE } from '../../data/balance';
 import type { StepContext, System } from '../engine';
 import type { GameState } from '../state';
@@ -14,14 +14,14 @@ type SkillCounts = { slots: Record<Skill, number>; filled: Record<Skill, number>
 /** Job slots over all three shifts at one company, contract sites' included, and its workers. */
 function skillCounts(state: GameState, co: CompanyId): SkillCounts {
   const owners = ownersByBuilding(state);
-  const slots: Record<Skill, number> = { miner: 0, technician: 0, engineer: 0 };
+  const slots = perSkill(() => 0);
   for (const b of state.buildings) {
     if (owners.get(b.id) !== co) continue;
     for (const [skill, n] of Object.entries(slotsPerShift(b)) as [Skill, number][]) {
       slots[skill] += n * 3;
     }
   }
-  const filled: Record<Skill, number> = { miner: 0, technician: 0, engineer: 0 };
+  const filled = perSkill(() => 0);
   const p = state.people;
   for (let i = 0; i < p.count; i++) {
     if (owners.get(p.home[i]!) === co) filled[SKILLS[p.skill[i]!]!]++;
@@ -29,7 +29,7 @@ function skillCounts(state: GameState, co: CompanyId): SkillCounts {
   return { slots, filled };
 }
 
-/** The least filled skill; ties go miner, technician, engineer. */
+/** The least filled skill; ties go to the first in SKILLS. */
 function neediest({ slots, filled }: SkillCounts): Skill {
   let best: Skill = 'miner';
   let bestRatio = -Infinity;
@@ -44,8 +44,8 @@ function neediest({ slots, filled }: SkillCounts): Skill {
 }
 
 /**
- * The skill whose job slots at one company, contract sites' included, are least filled; ties go
- * miner, technician, engineer.
+ * The skill whose job slots at one company, contract sites' included, are least filled; ties go to
+ * the first in SKILLS.
  */
 export const arrivalSkill = (state: GameState, co: CompanyId = PLAYER): Skill =>
   neediest(skillCounts(state, co));

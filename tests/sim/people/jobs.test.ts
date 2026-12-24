@@ -97,6 +97,32 @@ describe('jobs', () => {
     expect(crew(s, drill, 'miner')).toEqual([0, 0, 0]);
   });
 
+  it('a scientist fills only a scientist slot', () => {
+    const s = founded();
+    const plot = world.plots.find(
+      (x) =>
+        x.sectionId === home && x.kind === 'build' && !s.buildings.some((b) => b.plotId === x.id),
+    )!;
+    const store = complete(s, plot.id, 'warehouse');
+    store.jobs = { scientist: 1 };
+    for (let k = 0; k < 4; k++) {
+      addWorker(s.people, {
+        first: 0,
+        last: 0,
+        skill: SKILL_CODE.scientist,
+        level: 1,
+        home: ofType(s, 'crewQuarters').id,
+      });
+    }
+    autoAssign(s);
+    expect(crew(s, store, 'scientist')).toEqual([1, 1, 1]);
+    expect(indices(s).filter((i) => s.people.job[i] === store.id)).toHaveLength(3);
+    const idle = indices(s).filter(
+      (i) => s.people.job[i] === -1 && s.people.skill[i] === SKILL_CODE.scientist,
+    );
+    expect(idle).toHaveLength(1);
+  });
+
   it('never moves locked workers', () => {
     const s = founded();
     const mine = complete(s, deposit('ilmenite').id, 'mine');

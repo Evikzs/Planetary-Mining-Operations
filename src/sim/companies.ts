@@ -1,8 +1,9 @@
 import type { WageLevel } from '../data/balance';
-import type { Skill } from '../data/buildings';
+import { perSkill, type Skill } from '../data/buildings';
 import type { Building, CompanionId, GameState } from './state';
 import { emptyBooks, type Books } from './finance/books';
 import { freshCredit, type CreditState } from './finance/credit';
+import { freshResearch, type ResearchState } from './research/state';
 import { PLAYER_COLOUR, type CompanyColour } from '../data/companies';
 
 export type CompanyId = number;
@@ -26,6 +27,7 @@ export interface CompanyState {
   payrollShortfall: boolean;
   books: Books;
   credit: CreditState;
+  research: ResearchState;
   colour: CompanyColour;
   /** When it went bankrupt; null while it trades. */
   bankruptTick: number | null;
@@ -55,10 +57,11 @@ export function makeCompany(
     foundedTick: state.tick,
     charterSectionId,
     reputation: { group: 20, luna: 20 },
-    wageLevel: { miner: 'standard', technician: 'standard', engineer: 'standard' },
+    wageLevel: perSkill(() => 'standard'),
     payrollShortfall: false,
     books: emptyBooks(),
     credit: freshCredit(),
+    research: freshResearch(),
     colour: kind === 'player' ? PLAYER_COLOUR : 'teal',
     bankruptTick: null,
     successorId: null,

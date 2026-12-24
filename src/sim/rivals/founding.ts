@@ -1,3 +1,4 @@
+import { perSkill } from '../../data/buildings';
 import { ARCHETYPES, REPLACEMENT_NAMES, RIVALS, type CompanyColour } from '../../data/companies';
 import { grantCharter } from '../build/founding';
 import { makeCompany, playerCompany, type Archetype, type CompanyState } from '../companies';
@@ -82,7 +83,7 @@ export function foundRival(
   company.archetype = archetype;
   company.colour = colour;
   const wage = ARCHETYPES[archetype].wage;
-  company.wageLevel = { miner: wage, technician: wage, engineer: wage };
+  company.wageLevel = perSkill(() => wage);
   state.companies.push(company);
   grantCharter(state, id, sectionId);
   return company;

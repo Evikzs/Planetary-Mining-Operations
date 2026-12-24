@@ -1,6 +1,6 @@
 import type { SaveFile } from './types';
 
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
 export type Migrations = Record<number, (s: Record<string, unknown>) => Record<string, unknown>>;
 
@@ -44,6 +44,37 @@ export const MIGRATIONS: Migrations = {
       })),
     };
   },
+  // 3 → 4: research, training and haulage start empty; three new skills get a standard wage.
+  3: (s) => {
+    const { companies, sections, ...rest } = s as V3State;
+    const wages = { scientist: 'standard', pilot: 'standard', crew: 'standard' };
+    return {
+      ...rest,
+      companies: companies.map((c) => ({
+        ...c,
+        wageLevel: { ...c.wageLevel, ...wages },
+        research: {
+          done: [],
+          progress: {},
+          active: null,
+          queue: [],
+          points: 0,
+          patentPoints: 0,
+          repeats: {},
+        },
+      })),
+      sections: sections.map((x) => ({
+        ...x,
+        needsMet: { ...x.needsMet, medical: 1, recreation: 1 },
+      })),
+      patents: [],
+      licences: [],
+      training: [],
+      haulRoads: [],
+      haulRoutes: [],
+      haulers: [],
+    };
+  },
 };
 
 /** The fields migration 2 → 3 reads. */
@@ -56,6 +87,13 @@ interface V2State {
   ledger: { balances: Record<string, number> };
   orders: Record<string, unknown>[];
   contracts: (Record<string, unknown> & { status: string; type: string })[];
+  [key: string]: unknown;
+}
+
+/** The fields migration 3 → 4 reads. */
+interface V3State {
+  companies: ({ wageLevel: Record<string, unknown> } & Record<string, unknown>)[];
+  sections: ({ needsMet: Record<string, unknown> } & Record<string, unknown>)[];
   [key: string]: unknown;
 }
 

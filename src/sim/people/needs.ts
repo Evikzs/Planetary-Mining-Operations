@@ -18,9 +18,19 @@ export interface NeedsMet {
   water: number;
   food: number;
   power: number;
+  /** Share of the residents a clinic serves, and a recreation centre. */
+  medical: number;
+  recreation: number;
 }
 
-export const ALL_MET: NeedsMet = { air: 1, water: 1, food: 1, power: 1 };
+export const ALL_MET: NeedsMet = {
+  air: 1,
+  water: 1,
+  food: 1,
+  power: 1,
+  medical: 1,
+  recreation: 1,
+};
 
 export const needsSystem: System = {
   id: 'needs',

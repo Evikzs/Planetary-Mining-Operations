@@ -31,6 +31,10 @@ export interface Belt {
   transitTicks: number;
   out: Lane;
   in: Lane;
+  /** Points the line passes on its way, set by the re-route tool. */
+  waypoints?: Vec3[];
+  /** The building a direct belt feeds; a belt without one runs to the depot. */
+  targetId?: number;
 }
 
 export function beltCapacityKgPerTick(level: number): number {

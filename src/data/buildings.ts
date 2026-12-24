@@ -1,8 +1,18 @@
 import type { RawGoodId } from '../sim/world/types';
 import type { GoodId } from './goods';
 
-export type Skill = 'miner' | 'technician' | 'engineer';
-export const SKILLS: Skill[] = ['miner', 'technician', 'engineer'];
+export type Skill = 'miner' | 'technician' | 'engineer' | 'scientist' | 'pilot' | 'crew';
+/** In code order: a worker's saved skill is an index into this list. */
+export const SKILLS: Skill[] = ['miner', 'technician', 'engineer', 'scientist', 'pilot', 'crew'];
+
+export const perSkill = <T>(make: (skill: Skill) => T): Record<Skill, T> => ({
+  miner: make('miner'),
+  technician: make('technician'),
+  engineer: make('engineer'),
+  scientist: make('scientist'),
+  pilot: make('pilot'),
+  crew: make('crew'),
+});
 
 export type RecipeId =
   | 'steel'

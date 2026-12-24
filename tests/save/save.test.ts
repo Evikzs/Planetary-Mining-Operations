@@ -12,6 +12,9 @@ import { createIdbSaveStore } from '../../src/save/slots';
 import type { SaveFile } from '../../src/save/types';
 import fixture from '../fixtures/saves/v1-founding.json';
 import v2fixture from '../fixtures/saves/v2-founding.json';
+import v3fixture from '../fixtures/saves/v3-rivals.json';
+import { SKILLS } from '../../src/data/buildings';
+import { freshResearch } from '../../src/sim/research/state';
 import { checkInvariants } from '../../src/sim/invariants';
 
 function foundedState(ticks = 200) {
@@ -92,7 +95,7 @@ describe('save files', () => {
     expect(fromSaveFile(fixture).ok).toBe(true);
   });
 
-  it('migrates a v2 save to v3', () => {
+  it('migrates a v2 save to the current version', () => {
     const res = fromSaveFile(v2fixture);
     expect(res.ok).toBe(true);
     if (!res.ok) return;
@@ -167,7 +170,30 @@ describe('save files', () => {
     ]);
   });
 
-  it('loads the v1 fixture through both migrations', () => {
+  it('a version 3 save loads as version 4', () => {
+    const res = fromSaveFile(v3fixture);
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    const s = res.state;
+    for (const list of [s.patents, s.licences, s.training, s.haulRoads, s.haulRoutes, s.haulers]) {
+      expect(list).toEqual([]);
+    }
+    expect(s.companies).toHaveLength(6);
+    for (const c of s.companies) {
+      expect(c.research).toEqual(freshResearch());
+      expect(Object.keys(c.wageLevel)).toEqual(SKILLS);
+    }
+    for (const x of s.sections) expect(x.needsMet).toMatchObject({ medical: 1, recreation: 1 });
+    // Workers keep the skill and the level they had.
+    const skills = new Set(s.people.skill.subarray(0, s.people.count));
+    expect([...skills].sort()).toEqual([0, 1, 2]);
+    expect(new Set(s.people.level.subarray(0, s.people.count))).toEqual(new Set([1]));
+    expect(checkInvariants(s)).toEqual([]);
+    for (let i = 0; i < 1440; i++) step(s, { mode: 'fine' });
+    expect(checkInvariants(s)).toEqual([]);
+  });
+
+  it('loads the v1 fixture through every migration', () => {
     const res = fromSaveFile(fixture);
     expect(res.ok && res.state.companies[0]!.name).toBe('Selene Rock Co');
   });

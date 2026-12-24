@@ -104,6 +104,9 @@ export const SKILL_NAME: Record<Skill, string> = {
   miner: 'Miner',
   technician: 'Technician',
   engineer: 'Engineer',
+  scientist: 'Scientist',
+  pilot: 'Pilot',
+  crew: 'Crew member',
 };
 
 /** Plural, as in 'Technicians 1/1'. */
@@ -111,6 +114,9 @@ export const SKILL_NAMES: Record<Skill, string> = {
   miner: 'Miners',
   technician: 'Technicians',
   engineer: 'Engineers',
+  scientist: 'Scientists',
+  pilot: 'Pilots',
+  crew: 'Crew',
 };
 
 export const PRIORITY_NAMES: Record<Priority, string> = {

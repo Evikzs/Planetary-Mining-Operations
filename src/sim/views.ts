@@ -1,7 +1,9 @@
 import { NARRATOR_LINES } from '../data/companions/narrator';
 import { VETERAN_LINES } from '../data/companions/veteran';
+import type { WageLevel } from '../data/balance';
 import {
   BUILDINGS,
+  perSkill,
   SKILLS,
   type BuildingTypeId,
   type RecipeId,
@@ -20,6 +22,7 @@ import { balance } from './ledger';
 import type { Order } from './market/orders';
 import { housingCapacity } from './people/housing';
 import { presentCrew, slotsPerShift, staffing } from './people/jobs';
+import type { NeedsMet } from './people/needs';
 import { indexOfId, SKILL_CODE, SKILL_OF, workerName } from './people/store';
 import type { Building, BuildingStatus, Company, GameState, Priority } from './state';
 import type { CompanyColour } from '../data/companies';
@@ -179,7 +182,7 @@ export interface UiSnapshot {
     stockKg: Inventory;
     storageUsedKg: number;
     storageCapKg: number;
-    needsMet: { air: number; water: number; food: number; power: number };
+    needsMet: NeedsMet;
   }[];
   workforce: {
     total: number;
@@ -434,17 +437,15 @@ const seenByPlayer = (c: Contract) =>
 export function buildUiSnapshot(state: GameState): UiSnapshot {
   const player = playerCompany(state);
   const p = state.people;
-  const bySkill: UiSnapshot['workforce']['bySkill'] = {
-    miner: { total: 0, employed: 0 },
-    technician: { total: 0, employed: 0 },
-    engineer: { total: 0, employed: 0 },
-  };
+  const bySkill = perSkill(() => ({ total: 0, employed: 0 }));
   // Morale summed by workplace, and by home for housing; a home's count is its residents.
   const moraleSum = new Float64Array(state.nextId);
   const heads = new Uint32Array(state.nextId);
   // Workers by workplace, shift and skill.
   const shift = shiftAt(state.tick);
-  const tally = new Uint32Array(state.nextId * 9);
+  const tally = new Uint32Array(state.nextId * 3 * SKILLS.length);
+  const slotOf = (buildingId: number, onShift: number, skillCode: number) =>
+    (buildingId * 3 + onShift) * SKILLS.length + skillCode;
   let employed = 0;
   let total = 0;
   // The player sees its own people, buildings, orders and contracts; rivals reach it as news.
@@ -466,7 +467,7 @@ export function buildUiSnapshot(state: GameState): UiSnapshot {
     skill.employed++;
     moraleSum[job]! += morale;
     heads[job]!++;
-    tally[(job * 3 + p.shift[i]!) * 3 + p.skill[i]!]!++;
+    tally[slotOf(job, p.shift[i]!, p.skill[i]!)]!++;
   }
   const residents = new Map<number, number>();
   const housingCap = new Map<number, number>();
@@ -483,7 +484,7 @@ export function buildUiSnapshot(state: GameState): UiSnapshot {
     for (const skill of SKILLS) {
       const n = slots[skill];
       if (!n) continue;
-      const on = (s: number) => tally[(b.id * 3 + s) * 3 + SKILL_CODE[skill]]!;
+      const on = (s: number) => tally[slotOf(b.id, s, SKILL_CODE[skill])]!;
       const open = Math.max(0, n - on(0)) + Math.max(0, n - on(1)) + Math.max(0, n - on(2));
       jobs[skill] = { filled: on(shift), slots: n, open };
     }
@@ -553,7 +554,7 @@ export function buildUiSnapshot(state: GameState): UiSnapshot {
         const crew: UiSnapshot['sites'][number]['crew'] = {};
         for (const skill of SKILLS) {
           const n = slotsPerShift(site)[skill];
-          const on = (s: number) => tally[(site.id * 3 + s) * 3 + SKILL_CODE[skill]]!;
+          const on = (s: number) => tally[slotOf(site.id, s, SKILL_CODE[skill])]!;
           if (n) crew[skill] = { slots: n, shifts: [on(0), on(1), on(2)], present: at[skill] };
         }
         return [{ contractId: c.id, buildingId: site.id, sectionId: site.sectionId, crew }];
@@ -565,7 +566,7 @@ export function buildUiSnapshot(state: GameState): UiSnapshot {
     },
     alerts: structuredClone(state.alerts),
     wageLevel: {
-      ...(player?.wageLevel ?? { miner: 'standard', technician: 'standard', engineer: 'standard' }),
+      ...(player?.wageLevel ?? perSkill<WageLevel>(() => 'standard')),
     },
     companies: state.companies.map((c) => ({
       id: c.id,

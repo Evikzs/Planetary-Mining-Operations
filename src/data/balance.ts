@@ -20,7 +20,14 @@ export function upgradeCost(def: BuildingDef, level: number): BuildingDef['cost'
 export const upgradeHours = (def: BuildingDef, level: number) => def.buildHours * 0.5 * level;
 
 export const START_CASH_CENTS = 25_000_000;
-export const START_WORKERS: Record<Skill, number> = { miner: 18, technician: 12, engineer: 3 };
+export const START_WORKERS: Record<Skill, number> = {
+  miner: 18,
+  technician: 12,
+  engineer: 3,
+  scientist: 0,
+  pilot: 0,
+  crew: 0,
+};
 export const START_STOCK_T: Partial<Record<GoodId, number>> = {
   prefabStructures: 150,
   machinery: 12,
@@ -43,6 +50,9 @@ export const WAGE_CENTS_PER_DAY: Record<Skill, number> = {
   miner: 9000,
   technician: 13000,
   engineer: 20000,
+  scientist: 22000,
+  pilot: 16000,
+  crew: 11000,
 };
 export type WageLevel = 'low' | 'standard' | 'high';
 export const WAGE_LEVEL: Record<WageLevel, { factor: number; morale: number }> = {

@@ -4,7 +4,7 @@ import {
   moraleProductivity,
   STOP_DWELL_MINUTES,
 } from '../../data/balance';
-import { BUILDINGS, type Skill } from '../../data/buildings';
+import { BUILDINGS, perSkill, SKILLS, type Skill } from '../../data/buildings';
 import { ROVER_SPEED } from '../../shared/scale';
 import { plotRoute } from '../build/routes';
 import { shiftAt } from '../clock';
@@ -47,7 +47,7 @@ function crews(state: GameState): Map<number, Crew> {
     let crew = byBuilding.get(job);
     if (!crew) {
       crew = {
-        bySkill: { miner: 0, technician: 0, engineer: 0 },
+        bySkill: perSkill(() => 0),
         moraleSum: 0,
         commuteSum: 0,
         n: 0,
@@ -65,7 +65,7 @@ function crews(state: GameState): Map<number, Crew> {
 
 /** Workers of each skill at work in a building this shift. */
 export function presentCrew(state: GameState, buildingId: number): Record<Skill, number> {
-  return crews(state).get(buildingId)?.bySkill ?? { miner: 0, technician: 0, engineer: 0 };
+  return crews(state).get(buildingId)?.bySkill ?? perSkill(() => 0);
 }
 
 /** Share of this shift's job slots filled by workers at work, 0..1. A struck building has none. */
@@ -101,18 +101,18 @@ const isSite = (b: Building) => (b.type === 'contractSite' ? 1 : 0);
 export function autoAssign(state: GameState): void {
   const p = state.people;
   const byId = new Map(state.buildings.map((b) => [b.id, b]));
-  // Filled slots per building, indexed shift × 3 + skill code.
+  // Filled slots per building, indexed shift × skills + skill code.
   const filled = new Map<number, number[]>();
   const fillOf = (id: number) => {
     let f = filled.get(id);
-    if (!f) filled.set(id, (f = [0, 0, 0, 0, 0, 0, 0, 0, 0]));
+    if (!f) filled.set(id, (f = Array<number>(3 * SKILLS.length).fill(0)));
     return f;
   };
   const pools = new Map<string, number[]>();
   for (let i = 0; i < p.count; i++) {
     if (p.job[i]! >= 0) {
       const f = fillOf(p.job[i]!);
-      const k = p.shift[i]! * 3 + p.skill[i]!;
+      const k = p.shift[i]! * SKILLS.length + p.skill[i]!;
       f[k] = f[k]! + 1;
       continue;
     }
@@ -136,14 +136,15 @@ export function autoAssign(state: GameState): void {
       while (pool?.length) {
         let best = -1;
         for (let shift = 0; shift < 3; shift++) {
-          const have = f[shift * 3 + code]!;
-          if (have < n && (best < 0 || have < f[best * 3 + code]!)) best = shift;
+          const have = f[shift * SKILLS.length + code]!;
+          if (have < n && (best < 0 || have < f[best * SKILLS.length + code]!)) best = shift;
         }
         if (best < 0) break;
         const i = pool.pop()!;
         p.job[i] = b.id;
         p.shift[i] = best;
-        f[best * 3 + code] = f[best * 3 + code]! + 1;
+        const slot = best * SKILLS.length + code;
+        f[slot] = f[slot]! + 1;
       }
     }
   }
