@@ -41,6 +41,7 @@ import {
   type OptionSource,
   type RivalView,
 } from './options';
+import { labs, licences, patentValueCents, researchPick } from './research';
 import { EXTRACTORS, goodValueCents, hourlyMarginCents, sectionValueCents } from './valuation';
 
 export const ACTIONS_PER_DECISION = 3;
@@ -338,7 +339,7 @@ const recipeInputs: OptionSource = (v) =>
 /** A lot's worth to a rival: ten days of its deposits' best margins times its appetite for land; on
  * a company's assets, half the buildings' book value as well. */
 function lotValueCents(v: RivalView, a: Auction): number {
-  if (a.lot.kind === 'patent') return 0;
+  if (a.lot.kind === 'patent') return patentValueCents(v, a.lot.nodeId);
   let value = sectionValueCents(v.state, a.lot.sectionId, AUCTION.valueHorizonDays) * v.w.expand;
   if (a.lot.kind === 'assets') {
     for (const b of v.state.buildings) {
@@ -415,11 +416,14 @@ const auctions: OptionSource = (v) => {
   return out;
 };
 
-/** The best build a decision cannot pay for and keep 3 days of wages: what a loan or an issue funds. */
+/**
+ * The best build a decision cannot pay for and keep 3 days of wages: what a loan or an issue
+ * funds. A lab counts from its materials on, which cost more than the lab.
+ */
 function buildWaitingOnCash(v: RivalView): Option | undefined {
   let best: Option | undefined;
-  for (const o of builds(v))
-    if (o.cmd.t === 'build' && (!best || o.utility > best.utility)) best = o;
+  for (const o of [...builds(v).filter((x) => x.cmd.t === 'build'), ...labs(v)])
+    if (!best || o.utility > best.utility) best = o;
   return best && v.cash - (best.costCents ?? 0) < RESERVE_DAYS * v.wagesPerDay ? best : undefined;
 }
 
@@ -556,6 +560,9 @@ export const OPTION_SOURCES: OptionSource[] = [
   auctions,
   debt,
   equity,
+  labs,
+  researchPick,
+  licences,
 ];
 
 export type Dispatch = (state: GameState, cmd: Command, actor: CompanyId) => CommandResult;

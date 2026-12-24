@@ -207,6 +207,9 @@ export const REPEATS: Record<RepeatId, { branch: Branch; name: string; effects: 
   },
 };
 
+/** The 50 nodes in table order, then the repeatables. */
+export const RESEARCH_IDS: ResearchId[] = [...NODE_IDS, ...(Object.keys(REPEATS) as RepeatId[])];
+
 export const isRepeat = (id: ResearchId): id is RepeatId => id.endsWith('+');
 
 export const researchName = (id: ResearchId): string =>

@@ -1,4 +1,5 @@
 import type { WageLevel } from './balance';
+import { BRANCHES, type Branch } from './research';
 import type { Archetype } from '../sim/companies';
 import type { RawGoodId } from '../sim/world/types';
 
@@ -44,7 +45,13 @@ export interface ArchetypeWeights {
   paybackDays: number;
   /** Deposits it looks for in a charter. */
   goods: RawGoodId[];
+  /** How much each branch of research draws it. */
+  research: Record<Branch, number>;
 }
+
+/** Weights in the branches' order: extraction, processing, logistics, society, finance, exploration. */
+const branches = (...w: [number, number, number, number, number, number]) =>
+  Object.fromEntries(BRANCHES.map((b, i) => [b, w[i]])) as Record<Branch, number>;
 
 export const ARCHETYPES: Record<Archetype, ArchetypeWeights> = {
   expander: {
@@ -59,6 +66,7 @@ export const ARCHETYPES: Record<Archetype, ArchetypeWeights> = {
     wage: 'standard',
     paybackDays: 12,
     goods: ['ilmenite', 'anorthite', 'regolith'],
+    research: branches(3, 1, 2, 1, 1, 3),
   },
   cautiousMiner: {
     extract: 1.3,
@@ -72,6 +80,7 @@ export const ARCHETYPES: Record<Archetype, ArchetypeWeights> = {
     wage: 'standard',
     paybackDays: 6,
     goods: ['ilmenite', 'regolith', 'polarVolatiles'],
+    research: branches(3, 2, 1, 2, 1, 1),
   },
   financier: {
     extract: 0.8,
@@ -85,6 +94,7 @@ export const ARCHETYPES: Record<Archetype, ArchetypeWeights> = {
     wage: 'standard',
     paybackDays: 8,
     goods: ['anorthite', 'kreep'],
+    research: branches(1, 1, 1, 1, 3, 2),
   },
   pirateLinked: {
     extract: 1.1,
@@ -98,6 +108,7 @@ export const ARCHETYPES: Record<Archetype, ArchetypeWeights> = {
     wage: 'low',
     paybackDays: 8,
     goods: ['helium3', 'kreep', 'ilmenite'],
+    research: branches(2, 1, 3, 1, 1, 2),
   },
   stateBacked: {
     extract: 1.0,
@@ -111,5 +122,6 @@ export const ARCHETYPES: Record<Archetype, ArchetypeWeights> = {
     wage: 'high',
     paybackDays: 16,
     goods: ['polarVolatiles', 'anorthite', 'regolith'],
+    research: branches(2, 2, 2, 3, 1, 1),
   },
 };

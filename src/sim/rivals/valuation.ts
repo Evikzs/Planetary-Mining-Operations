@@ -28,31 +28,42 @@ export function crewWagesPerHourCents(type: BuildingTypeId): number {
 }
 
 /**
- * What one game hour of a level-1 building earns over its inputs and its crew's wages, at the
- * last clearing prices. A deposit building on the wrong deposit earns nothing.
+ * What one game hour of a level-1 building makes and uses up, at the last clearing prices. A
+ * deposit building on the wrong deposit makes nothing.
  */
+export function hourlyFlowCents(
+  state: GameState,
+  plotId: number,
+  type: BuildingTypeId,
+  recipeId: RecipeId | null,
+): { made: number; used: number } {
+  const def = BUILDINGS[type];
+  const price = (g: GoodId) => state.market[g].lastCents;
+  let made = 0;
+  let used = 0;
+  if (def.extractTph > 0) {
+    const deposit = worldOf(state).plots[plotId]?.deposit;
+    if (deposit && def.depositGoods.includes(deposit.goodId)) {
+      const kreep = type === 'mine' && deposit.goodId === 'kreep' ? 0.5 : 1;
+      made = def.extractTph * deposit.richness * kreep * price(deposit.goodId);
+    }
+  } else if (recipeId) {
+    const r = RECIPES[recipeId];
+    for (const [g, t] of Object.entries(r.outputs)) made += t * price(g as GoodId);
+    for (const [g, t] of Object.entries(r.inputs)) used += t * price(g as GoodId);
+  }
+  return { made, used };
+}
+
+/** What that hour earns over the wages of the building's crew; nothing where it cannot work. */
 export function hourlyMarginCents(
   state: GameState,
   plotId: number,
   type: BuildingTypeId,
   recipeId: RecipeId | null,
 ): number {
-  const def = BUILDINGS[type];
-  const price = (g: GoodId) => state.market[g].lastCents;
-  let value = 0;
-  if (def.extractTph > 0) {
-    const deposit = worldOf(state).plots[plotId]?.deposit;
-    if (!deposit || !def.depositGoods.includes(deposit.goodId)) return 0;
-    const kreep = type === 'mine' && deposit.goodId === 'kreep' ? 0.5 : 1;
-    value = def.extractTph * deposit.richness * kreep * price(deposit.goodId);
-  } else if (recipeId) {
-    const r = RECIPES[recipeId];
-    for (const [g, t] of Object.entries(r.outputs)) value += t * price(g as GoodId);
-    for (const [g, t] of Object.entries(r.inputs)) value -= t * price(g as GoodId);
-  } else {
-    return 0;
-  }
-  return Math.round(value - crewWagesPerHourCents(type));
+  const { made, used } = hourlyFlowCents(state, plotId, type, recipeId);
+  return made === 0 ? 0 : Math.round(made - used - crewWagesPerHourCents(type));
 }
 
 /** Extractors that can work a deposit of each raw good. */

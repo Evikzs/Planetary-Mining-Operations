@@ -33,7 +33,10 @@ export interface RivalView {
   w: ArchetypeWeights;
   sections: SectionState[];
   buildings: Building[];
+  /** Plots open to any build. */
   freePlots: Plot[];
+  /** The plot a rival without a lab keeps free for one, where most of its people live. */
+  labPlot: Plot | undefined;
   cash: number;
   wagesPerDay: number;
   /** Jobs in each section that nobody living there has the skill for, beyond its free beds. */
@@ -62,7 +65,7 @@ export function view(state: GameState, company: CompanyState): RivalView {
   const ids = new Set(sections.map((s) => s.id));
   const buildings = state.buildings.filter((b) => ids.has(b.sectionId));
   const occupied = new Set(state.buildings.map((b) => b.plotId));
-  const freePlots = worldOf(state).plots.filter(
+  let freePlots = worldOf(state).plots.filter(
     (p) =>
       ids.has(p.sectionId) && (p.kind === 'build' || p.kind === 'deposit') && !occupied.has(p.id),
   );
@@ -80,6 +83,12 @@ export function view(state: GameState, company: CompanyState): RivalView {
     if (p.job[i]! >= 0) employed++;
     residents.set(sid, (residents.get(sid) ?? 0) + 1);
     wagesPerHour += hourlyWageCents(SKILL_OF[p.skill[i]!]!, company.wageLevel);
+  }
+  let labPlot: Plot | undefined;
+  if (!buildings.some((b) => b.type === 'researchLab')) {
+    const home = [...residents].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]?.[0];
+    labPlot = freePlots.findLast((p) => p.sectionId === home && p.kind === 'build');
+    freePlots = freePlots.filter((p) => p !== labPlot);
   }
   const labour = labourBySection(state);
   const short = new Map(
@@ -100,6 +109,7 @@ export function view(state: GameState, company: CompanyState): RivalView {
     sections,
     buildings,
     freePlots,
+    labPlot,
     short,
     cash: balance(state.ledger, cashAccount(company.id)),
     wagesPerDay: wagesPerHour * 24,

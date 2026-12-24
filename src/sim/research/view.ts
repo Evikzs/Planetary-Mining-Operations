@@ -1,4 +1,4 @@
-import { isRepeat, NODE_IDS, NODES, REPEATS, type ResearchId } from '../../data/research';
+import { isRepeat, NODES, RESEARCH_IDS, type ResearchId } from '../../data/research';
 import { companyOf, type CompanyId } from '../companies';
 import type { GameState } from '../state';
 import { licenceTerms } from './patents';
@@ -33,11 +33,9 @@ export interface ResearchView {
   /** Royalties a month, paid and earned; none on a patent at auction. */
   licencesPaidCents: number;
   licenceIncomeCents: number;
-  /** The 50 nodes in table order, then the repeatables. */
+  /** In the order of RESEARCH_IDS. */
   nodes: NodeView[];
 }
-
-const IDS: ResearchId[] = [...NODE_IDS, ...(Object.keys(REPEATS) as (keyof typeof REPEATS)[])];
 
 export function researchView(state: GameState, co: CompanyId): ResearchView {
   const r = companyOf(state, co)!.research;
@@ -71,7 +69,7 @@ export function researchView(state: GameState, co: CompanyId): ResearchView {
     patentsHeld,
     licencesPaidCents,
     licenceIncomeCents,
-    nodes: IDS.map((id) => nodeView(state, co, id)),
+    nodes: RESEARCH_IDS.map((id) => nodeView(state, co, id)),
   };
 }
 
