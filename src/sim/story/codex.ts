@@ -4,6 +4,7 @@ import { balance } from '../ledger';
 import type { GameState } from '../state';
 import { buildingOwner, cashAccount, PLAYER } from '../companies';
 import type { SimEvent } from '../events';
+import { isUnlocked } from '../research/modifiers';
 
 export function unlockCodex(state: GameState, id: string): void {
   if (!state.story.codex.includes(id)) state.story.codex.push(id);
@@ -31,6 +32,7 @@ export function unlockFromState(state: GameState): void {
   for (const type of BUILDING_IDS) {
     const def = BUILDINGS[type];
     if (def.plot !== 'build' && def.plot !== 'deposit') continue;
+    if (!isUnlocked(state, PLAYER, type)) continue;
     const materials = Object.entries(def.cost.materials) as [GoodId, number][];
     const affordable =
       cash >= def.cost.cents &&

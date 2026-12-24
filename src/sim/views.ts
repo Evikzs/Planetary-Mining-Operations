@@ -59,6 +59,7 @@ import {
 } from './finance/statements';
 import type { NewsItem } from './news';
 import { modifiersOf } from './research/modifiers';
+import { researchView, type ResearchView } from './research/view';
 import type { BeatId, HintCategory } from './story/beats';
 import { currentLine } from './story/story';
 import { worldOf } from './world/luna';
@@ -257,6 +258,8 @@ export interface UiSnapshot {
   /** Factor on the cost and time of the player's builds and upgrades. */
   buildFactor: number;
   news: NewsItem[];
+  /** The player's labs and tree; null before founding. */
+  research: ResearchView | null;
 }
 
 export type MoraleBand = 'lt25' | '25to50' | '50to75' | 'ge75';
@@ -615,6 +618,7 @@ export function buildUiSnapshot(state: GameState): UiSnapshot {
     listingFeeCents: listingFeeCents(state, PLAYER),
     buildFactor: modifiersOf(state, PLAYER).build,
     news: structuredClone(state.news),
+    research: player ? researchView(state, PLAYER) : null,
   };
 }
 

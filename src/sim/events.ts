@@ -1,4 +1,5 @@
 import type { GoodId } from '../data/goods';
+import type { ResearchId } from '../data/research';
 import { PLAYER, type CompanyId } from './companies';
 import type { Rating } from './finance/credit';
 
@@ -52,7 +53,10 @@ export type SimEvent =
   | Of<{ t: 'bidDefaulted'; auctionId: number }>
   | Of<{ t: 'bankrupt' }>
   | Of<{ t: 'rivalFounded' }>
-  | Of<{ t: 'debtWrittenOff'; cents: number }>;
+  | Of<{ t: 'debtWrittenOff'; cents: number }>
+  | Of<{ t: 'nodeDone'; nodeId: ResearchId }>
+  /** Points pile up and no node takes them. */
+  | Of<{ t: 'labsIdle' }>;
 
 /** Whether the player should hear of an event: its own, a public offer, or market-wide news. */
 export function forPlayer(e: SimEvent): boolean {

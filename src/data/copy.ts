@@ -9,6 +9,7 @@ import { formatMoney } from '../ui/format';
 import type { BuildingTypeId, Skill } from './buildings';
 import type { Asset } from '../sim/contracts/contracts';
 import { GOODS } from './goods';
+import { researchName } from './research';
 
 export const ERROR_COPY: Record<CommandError, string> = {
   NOT_OWNED: 'You do not own this section.',
@@ -42,6 +43,10 @@ export const ERROR_COPY: Record<CommandError, string> = {
   AUCTION_LIMIT: 'Too many auctions are open. Wait until one ends.',
   LOW_REPUTATION: 'Your reputation is too low to bid.',
   NO_OPEN_SLOT: 'This building has no open job for this worker.',
+  NEEDS_RESEARCH: 'This needs research you have not done yet.',
+  ALREADY_DONE: 'Your company already knows this.',
+  PATENTED: 'Another company holds the patent. Buy a licence, or wait until it expires.',
+  QUEUE_FULL: 'The research queue is full. Take a node off it first.',
 };
 
 export const BUILDING_STATUS: Record<BuildingStatus, string> = {
@@ -166,6 +171,10 @@ export function alertText(alert: Alert | SimEvent, names: AlertNames): string {
       return 'You could not pay for a lot you won. It went to the next bidder, and you lost reputation.';
     case 'debtWrittenOff':
       return `Lenders wrote off ${formatMoney(alert.cents)} of your debt. Your reputation fell.`;
+    case 'nodeDone':
+      return `Research done: ${researchName(alert.nodeId)}.`;
+    case 'labsIdle':
+      return 'Your labs have nothing to work on. Pick a node to research.';
     case 'defaulted':
       return `You missed a payment of ${formatMoney(alert.owedCents)}. Lenders sell your stock until it is paid.`;
     default:

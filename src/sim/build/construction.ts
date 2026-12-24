@@ -14,7 +14,7 @@ import { connectToNetwork } from '../world/roads';
 import { createBelt, removeBelt, returnInputs } from './belts';
 import { addBuilding, gridFor, sectionState } from './sections';
 import { cashIn, cashOut, recognize, releaseGoods } from '../finance/books';
-import { modifiersOf } from '../research/modifiers';
+import { isUnlocked, modifiersOf } from '../research/modifiers';
 
 const kg = (t: number) => Math.round(t * 1000);
 
@@ -66,6 +66,7 @@ export function build(
   if (!plot || !def) return fail('UNKNOWN_ID');
   const section = sectionState(state, plot.sectionId);
   if (section?.owner !== actor) return fail('NOT_OWNED');
+  if (!isUnlocked(state, actor, cmd.type)) return fail('NEEDS_RESEARCH');
   if (plotOccupied(state, plot.id)) return fail('PLOT_OCCUPIED');
   if (def.plot === 'hub' || def.plot === 'public' || def.plot !== plot.kind) {
     return fail('WRONG_PLOT_KIND');

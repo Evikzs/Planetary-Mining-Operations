@@ -118,7 +118,6 @@ describe('modifiers', () => {
     const before = {
       cash: cash(s),
       prefab: depot(s).prefabStructures!,
-      glass: depot(s).glass ?? 0,
     };
     const def = BUILDINGS.warehouse;
     expect(applyCommand(s, { t: 'build', plotId: free.id, type: 'warehouse' })).toEqual({

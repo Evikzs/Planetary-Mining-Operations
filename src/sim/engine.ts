@@ -47,6 +47,7 @@ import { foundRivals } from './rivals/founding';
 import { rivalsSystem } from './rivals/ai';
 import { solvencySystem } from './rivals/solvency';
 import { newsSystem } from './news';
+import { queueResearch, researchSystem, startResearch, unqueueResearch } from './research/research';
 
 export type StepMode = 'fine' | 'coarse';
 
@@ -89,6 +90,7 @@ export const SYSTEMS: System[] = [
   creditSystem,
   beltsSystem,
   productionSystem,
+  researchSystem,
   marketSystem,
   sharesSystem,
   contractsSystem,
@@ -179,6 +181,12 @@ export function applyCommand(
       return placeBid(state, cmd.auctionId, cmd.amountCents, actor);
     case 'setProxy':
       return setProxy(state, cmd.auctionId, cmd.ceilingCents, actor);
+    case 'research':
+      return startResearch(state, cmd.nodeId, actor);
+    case 'queueResearch':
+      return queueResearch(state, cmd.nodeId, actor);
+    case 'unqueueResearch':
+      return unqueueResearch(state, cmd.nodeId, actor);
     case 'setWageLevel': {
       const company = activeCompany(state, actor);
       if (!company) return fail('NOT_FOUNDED');

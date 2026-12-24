@@ -1,6 +1,7 @@
 import type { BuildingTypeId, RecipeId, Skill } from '../data/buildings';
 import type { WageLevel } from '../data/balance';
 import type { GoodId } from '../data/goods';
+import type { ResearchId } from '../data/research';
 import type { BeatId, HintCategory } from './story/beats';
 import type { CompanionId, Priority } from './state';
 import type { CompanyId } from './companies';
@@ -54,7 +55,8 @@ export type Command =
   | { t: 'setDividendRatio'; ratio: number }
   | { t: 'openAuction'; sectionId: number }
   | { t: 'placeBid'; auctionId: number; amountCents: number }
-  | { t: 'setProxy'; auctionId: number; ceilingCents: number | null };
+  | { t: 'setProxy'; auctionId: number; ceilingCents: number | null }
+  | { t: 'research' | 'queueResearch' | 'unqueueResearch'; nodeId: ResearchId };
 
 export type CommandError =
   | 'ALREADY_FOUNDED'
@@ -87,7 +89,11 @@ export type CommandError =
   | 'BID_TOO_LOW'
   | 'AUCTION_CLOSED'
   | 'AUCTION_LIMIT'
-  | 'LOW_REPUTATION';
+  | 'LOW_REPUTATION'
+  | 'NEEDS_RESEARCH'
+  | 'ALREADY_DONE'
+  | 'PATENTED'
+  | 'QUEUE_FULL';
 
 export type CommandResult = { ok: true } | { ok: false; error: CommandError };
 

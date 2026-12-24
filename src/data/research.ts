@@ -209,6 +209,9 @@ export const REPEATS: Record<RepeatId, { branch: Branch; name: string; effects: 
 
 export const isRepeat = (id: ResearchId): id is RepeatId => id.endsWith('+');
 
+export const researchName = (id: ResearchId): string =>
+  isRepeat(id) ? REPEATS[id].name : NODES[id].name;
+
 /** Points the given level of a repeatable costs; the first level is 1. */
 export const repeatRp = (level: number): number => Math.round(6000 * 1.4 ** (level - 1));
 

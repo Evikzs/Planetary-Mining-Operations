@@ -1,5 +1,6 @@
 import type { NodeId, RepeatId, ResearchId } from '../../data/research';
 import type { CompanyId } from '../companies';
+import type { GameState } from '../state';
 
 /** What a company has researched and what it is working on. */
 export interface ResearchState {
@@ -45,3 +46,7 @@ export interface Licence {
   royaltyCents: number;
   boughtTick: number;
 }
+
+/** The patent that runs on a node now, if any; its holder is null while it is at auction. */
+export const patentOn = (state: GameState, nodeId: NodeId): Patent | undefined =>
+  state.patents.find((p) => p.nodeId === nodeId && !p.expired);

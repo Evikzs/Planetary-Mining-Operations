@@ -38,6 +38,10 @@ describe('copy', () => {
       AUCTION_LIMIT: 'Too many auctions are open. Wait until one ends.',
       LOW_REPUTATION: 'Your reputation is too low to bid.',
       NO_OPEN_SLOT: 'This building has no open job for this worker.',
+      NEEDS_RESEARCH: 'This needs research you have not done yet.',
+      ALREADY_DONE: 'Your company already knows this.',
+      PATENTED: 'Another company holds the patent. Buy a licence, or wait until it expires.',
+      QUEUE_FULL: 'The research queue is full. Take a node off it first.',
     });
   });
 
