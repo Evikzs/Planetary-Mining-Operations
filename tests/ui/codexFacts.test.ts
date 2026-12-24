@@ -7,7 +7,8 @@ describe('codex facts', () => {
     expect(codexFacts('good.steel')).toEqual([
       { label: 'Base price', value: 'LM 400.00/t' },
       { label: 'Made by', value: 'Smelter' },
-      { label: 'Used by', value: 'Assembly works' },
+      // An arcology takes steel.
+      { label: 'Used by', value: 'Assembly works, Construction' },
     ]);
     expect(codexFacts('good.oxygen')).toContainEqual({
       label: 'Used by',

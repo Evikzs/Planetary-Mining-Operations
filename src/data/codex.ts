@@ -76,6 +76,18 @@ const BUILDING_TEXT: Record<Buildable, string> = {
   warehouse: "Adds 8,000 t to the section's storage, so you can hold goods until prices rise.",
   roverGarage:
     'Keeps 4 buses at level 1, one more for each level. Workers cannot ride to work in a section without one.',
+  researchLab:
+    'Three scientists on each shift make research points: 72 a game day at level 1 with a full crew. Points pay for the nodes of the research tree.',
+  patentLab:
+    'Four scientists on each shift make 96 research points a game day at level 1. Toward a node that can be patented, each of those points counts double.',
+  clinic:
+    'Medical care for 120 residents at level 1 while its technicians are on shift. A section of up to 60 people manages without one. Past that, morale falls with every resident left out.',
+  recreationCentre:
+    'Sport, music and a warm place to sit for 160 residents at level 1 while its technicians are on shift. A section of up to 60 people manages without one.',
+  trainingCentre:
+    'Six trainees at a time at level 1. A course raises a skill level or teaches another trade. The trainee is away from work until it ends.',
+  arcology:
+    'A town in one building: the best homes on the Moon, for 320 people. It needs research first, then a lot of prefab, glass and steel, and a strong power grid.',
 };
 
 const OTHER: Record<string, CodexEntry> = {

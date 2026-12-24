@@ -127,6 +127,16 @@ describe('rival AI: operations', () => {
     expect(sold).toBe(true);
   });
 
+  it('a rival sells steel it has no use for, though an arcology is built from it', () => {
+    const s = founded();
+    s.sections.find((x) => x.id === sectionOf(s, 1))!.depot.steel = 500_000;
+    openBooks(s, 1);
+    const sold = hours(s, 12).filter(
+      (e) => e.t === 'trade' && e.side === 'sell' && e.goodId === 'steel' && e.companyId === 1,
+    );
+    expect(sold.length).toBeGreaterThan(0);
+  });
+
   it('a rival short of oxygen buys it before it runs out', () => {
     const s = founded();
     const depot = s.sections.find((x) => x.id === sectionOf(s, 1))!.depot;

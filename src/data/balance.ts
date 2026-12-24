@@ -89,6 +89,30 @@ export const MAX_STOPS = 4;
 export const BELT_CAPACITY_TPH = 30;
 export const BUFFER_HOURS = 2;
 
+/** Research points an hour from a level 1 lab with a full, able crew. */
+export const LAB_RP_PER_HOUR: Partial<Record<BuildingTypeId, number>> = {
+  researchLab: 3,
+  patentLab: 4,
+};
+
+/** What a section's residents miss once there are too many of them: care and rest. */
+export const CARE = {
+  /** So many live in a section without either. */
+  freeResidents: 60,
+  medical: { building: 'clinic', serves: 120, morale: 8 },
+  recreation: { building: 'recreationCentre', serves: 160, morale: 6 },
+} as const;
+
+export const TRAINING = {
+  seats: 6,
+  maxLevel: 5,
+  /** Per level the worker has already. */
+  levelCents: 100_000,
+  levelDays: 1,
+  retrainCents: 250_000,
+  retrainDays: 2,
+} as const;
+
 export const MARKET = {
   meanReversion: 0.3,
   momentum: 0.1,

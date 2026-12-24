@@ -383,6 +383,184 @@ const MODELS: Record<ModelKey, () => BufferGeometry[]> = {
     }
     return p;
   },
+  // Two floors of benches beside a small observatory.
+  researchLab: () => {
+    const p = [
+      box(27, 0.6, 15, 0, 0, 0, K.steelDark),
+      box(17, 7.2, 12, -4, 0.6, 0, K.bone),
+      box(17.4, 0.5, 12.4, -4, 7.8, 0, K.roof),
+      box(1.8, 2.4, 0.25, -4, 0.6, 6.1, K.orange),
+      cyl(4.6, 4.8, 9, 16, 8, 0.6, 0, K.ceramicDark),
+      cyl(4.7, 4.7, 0.5, 16, 8, 9.4, 0, K.steelDark, { glow: COOL }),
+      half(4.6, 16, 8, 9.9, 0, K.ceramic),
+      box(1.5, 4.6, 2.2, 8, 10.6, 2.6, K.soot, { rx: -0.7 }),
+      cyl(0.6, 0.8, 6, 10, 8, 10.6, 3.6, K.steel, { rx: 0.9 }),
+      cyl(0.15, 0.3, 9, 5, -10.5, 8.3, -3.5, K.steelDark),
+      cyl(1.7, 0.3, 0.9, 10, -10.5, 14, -2.9, K.ceramic, { rx: Math.PI / 2 }),
+      box(3, 1.4, 3, -3, 8.3, -2, K.steel),
+    ];
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 8; i++) {
+        const [col, floor] = [i % 4, i < 4 ? 0 : 1];
+        const x = -10 + col * 3 + (col > 1 ? 3 : 0);
+        p.push(
+          box(2.2, 1.3, 0.2, x, 2 + floor * 3.2, side * 6.05, K.glass, {
+            glow: floor ? COOL : W,
+            gid: 1 + i + (side > 0 ? 8 : 0),
+          }),
+        );
+      }
+    }
+    return p;
+  },
+  // A narrow tower of archives behind a vault door.
+  patentLab: () => {
+    const p = [
+      box(17, 0.8, 17, 0, 0, 0, K.steelDark),
+      box(11, 22, 11, 0, 0.8, 0, K.ceramicDark),
+      box(12.8, 0.9, 12.8, 0, 22.8, 0, K.ochre),
+      box(7, 2.2, 7, 0, 23.7, 0, K.steel),
+      box(5.4, 5.6, 0.4, 0, 0.8, 5.6, K.steel),
+      cyl(2.2, 2.2, 0.7, 18, 0, 3.4, 5.9, K.ochre, { rx: Math.PI / 2 }),
+      cyl(0.6, 0.6, 0.9, 8, 0, 3.3, 6.2, K.steelDark, { rx: Math.PI / 2 }),
+      box(1.4, 0.3, 0.6, 0, 6.8, 6, K.steelDark, { glow: WORK }),
+    ];
+    for (let i = 0; i < 4; i++) {
+      for (const s of [-1, 1]) {
+        const at = -4.8 + i * 3.2;
+        p.push(
+          box(0.8, 22, 0.8, at, 0.8, s * 5.8, K.ceramic),
+          box(0.8, 22, 0.8, s * 5.8, 0.8, at, K.ceramic),
+        );
+        if (i === 3) continue;
+        const gid = 1 + i + (s > 0 ? 3 : 0);
+        p.push(
+          box(0.7, 12, 0.2, at + 1.6, 9, s * 5.55, K.glass, { glow: COOL, gid }),
+          box(0.2, 12, 0.7, s * 5.55, 9, at + 1.6, K.glass, { glow: COOL, gid: gid + 6 }),
+        );
+      }
+    }
+    return p;
+  },
+  // Four low wards in a cross, ringed by a band of green light.
+  clinic: () => {
+    const p = [
+      cyl(15, 15.4, 0.5, 24, 0, 0, 0, K.steelDark),
+      box(26, 5, 8, 0, 0.5, 0, K.bone),
+      box(8, 5, 26, 0, 0.5, 0, K.bone),
+      box(26.2, 0.5, 8.2, 0, 4.2, 0, K.steelDark, { glow: LIFE }),
+      box(8.2, 0.5, 26.2, 0, 4.2, 0, K.steelDark, { glow: LIFE }),
+      box(26.5, 0.4, 8.5, 0, 5.5, 0, K.roof),
+      box(8.5, 0.4, 26.5, 0, 5.5, 0, K.roof),
+      cyl(3, 3.4, 1.6, 12, 0, 5.9, 0, K.glass, { glow: LIFE }),
+      box(2.6, 2.6, 0.25, 0, 0.5, 13.1, K.orange),
+      box(5, 0.3, 2.4, 0, 3.4, 14, K.teal),
+    ];
+    for (const s of [-1, 1]) {
+      for (let i = 0; i < 3; i++) {
+        const x = s * (6 + i * 2.8);
+        p.push(
+          box(1.6, 1.1, 0.2, x, 2, 4.05, K.glass, { glow: W, gid: 1 + i + (s > 0 ? 3 : 0) }),
+          box(1.6, 1.1, 0.2, x, 2, -4.05, K.glass, { glow: W, gid: 7 + i + (s > 0 ? 3 : 0) }),
+        );
+      }
+    }
+    return p;
+  },
+  // A glazed hall in the middle of a running track.
+  recreationCentre: () => {
+    const p = [
+      cyl(17.2, 17.4, 1, 32, 0, 0, 0, K.rust),
+      cyl(15.4, 15.4, 0.05, 32, 0, 1, 0, K.bone),
+      cyl(15.1, 15.1, 0.05, 32, 0, 1.03, 0, K.rust),
+      cyl(13, 13, 0.05, 32, 0, 1.06, 0, K.teal),
+      cyl(9.4, 9.4, 6, 12, 0, 1.1, 0, K.glass, { glow: ['#ffc56e', 0.7] }),
+      cyl(3, 10.4, 2.6, 12, 0, 7.1, 0, K.roof),
+      cyl(2.7, 2.7, 0.9, 12, 0, 9.7, 0, K.glass, { glow: LIFE }),
+      box(4, 3, 2.4, 0, 1.1, 10, K.ceramic),
+      box(1.6, 2.3, 0.2, 0, 1.1, 11.25, K.orange),
+    ];
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * TAU;
+      p.push(box(0.5, 6, 0.5, 9.5 * Math.cos(a), 1.1, 9.5 * Math.sin(a), K.ceramic, { ry: -a }));
+    }
+    return p;
+  },
+  // A hall, and in its yard a module the trainees build, take down and build again.
+  trainingCentre: () => {
+    const p = [
+      box(27, 0.8, 22, 0, 0, 0, K.pad),
+      box(12.6, 8, 18, -7, 0.3, 0, K.ceramic),
+      box(13, 0.5, 18.4, -7, 8.3, 0, K.roof),
+      box(12.7, 0.7, 18.1, -7, 7.2, 0, K.teal),
+      box(0.2, 1.2, 9, -0.65, 5.2, -3.4, K.glass, { glow: W, gid: 1 }),
+      box(0.3, 4.6, 5.4, -0.6, 0.3, 5, K.orange),
+      box(0.5, 0.3, 1.2, -0.3, 5.6, 5, K.steel, { glow: WORK }),
+      box(0.9, 0.9, 18, 2.2, 10.3, 0, K.ochre),
+      box(0.9, 0.9, 18, 11.8, 10.3, 0, K.ochre),
+      box(10.4, 1, 1.2, 7, 11.2, 2.4, K.orange),
+      box(1, 0.4, 1, 7, 10.8, 2.4, K.steel, { glow: WORK }),
+      box(5.4, 4, 5.4, 7, 0.3, -4, K.bone),
+      box(5.7, 0.3, 5.7, 7, 4.3, -4, K.steelDark),
+      box(2, 1, 0.2, 7, 1.8, -1.25, K.glass, { glow: W, gid: 2 }),
+    ];
+    for (const x of [2.2, 11.8]) {
+      for (const z of [-8.4, 8.4]) p.push(box(0.8, 10, 0.8, x, 0.3, z, K.steelDark));
+    }
+    for (let i = 0; i < 3; i++) {
+      const z = 1.4 + i * 2.6;
+      p.push(
+        box(0.4, 4, 0.4, 4.5, 0.3, z, K.rust),
+        box(0.4, 4, 0.4, 9.5, 0.3, z, K.rust),
+        box(5.4, 0.4, 0.4, 7, 4.3, z, K.rust),
+      );
+    }
+    return p;
+  },
+  // A town in one building: terraces of homes stepped up a glass spine.
+  arcology: () => {
+    const p = [cyl(17.2, 17.6, 1, 8, 0, 0, 0, K.steelDark)];
+    for (let i = 0; i < 5; i++) {
+      const [w, d, y] = [26 - i * 4, 18 - i * 2.2, 1 + i * 7.4];
+      p.push(
+        box(w, 7, d, 0, y, 0, i % 2 ? K.ceramicDark : K.ceramic),
+        box(w + 0.7, 0.4, d + 0.7, 0, y + 7, 0, K.roof),
+        box(w - 1, 0.5, 0.5, 0, y + 7.4, d / 2 - 0.4, K.growGlass, { glow: LIFE }),
+        box(w - 1, 0.5, 0.5, 0, y + 7.4, -d / 2 + 0.4, K.growGlass, { glow: LIFE }),
+      );
+      for (const s of [-1, 1]) {
+        for (const side of [-1, 1]) {
+          for (const floor of [0, 1]) {
+            const len = w / 2 - 4.2;
+            if (len < 1) continue;
+            p.push(
+              box(
+                len,
+                1.2,
+                0.2,
+                s * (2.9 + len / 2),
+                y + 1.4 + floor * 2.9,
+                side * (d / 2),
+                K.glass,
+                {
+                  glow: W,
+                  gid: 1 + i * 8 + floor * 4 + (s > 0 ? 2 : 0) + (side > 0 ? 1 : 0),
+                },
+              ),
+            );
+          }
+        }
+      }
+      p.push(box(4.6, 6.6, d + 0.8, 0, y + 0.2, 0, K.growGlass, { glow: ['#63e0b0', 0.5] }));
+    }
+    p.push(
+      box(4.6, 5, 7, 0, 38, 0, K.growGlass, { glow: ['#63e0b0', 0.5] }),
+      box(5.4, 0.6, 7.8, 0, 43, 0, K.ochre),
+      cyl(0.12, 0.25, 2.6, 5, 0, 43.6, 0, K.steelDark),
+      box(4, 3, 0.4, 0, 1, 9.7, K.orange),
+    );
+    return p;
+  },
   // A client's site: a fenced slab, beams, a container and a site light.
   contractSite: () => {
     const p = [box(14, 0.4, 14, 0, 0, 0, K.pad), ...container(-6, 0, -9.6)];

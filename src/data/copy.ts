@@ -74,6 +74,12 @@ export const BUILDING_ROLE: Record<BuildingTypeId, string> = {
   habitatDome: 'Homes under a dome, with air enough for a garden.',
   warehouse: 'Racks and bays for what the depot has no room for.',
   roverGarage: 'Keeps the buses running and sends them out at each shift.',
+  researchLab: 'Benches, test rigs and a telescope. New ideas start here.',
+  patentLab: 'Proves an idea first and files the claim.',
+  clinic: 'Doctors and beds for the people of the section.',
+  recreationCentre: 'A running track, a warm hall and a view of the Earth.',
+  trainingCentre: 'Teaches the crews more of their trade, or a new one.',
+  arcology: 'Streets, homes and gardens stacked under one roof.',
   contractSite: 'Work for a client. The job board says what it needs.',
 };
 

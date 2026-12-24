@@ -58,6 +58,12 @@ export type BuildingTypeId =
   | 'habitatDome'
   | 'warehouse'
   | 'roverGarage'
+  | 'researchLab'
+  | 'patentLab'
+  | 'clinic'
+  | 'recreationCentre'
+  | 'trainingCentre'
+  | 'arcology'
   | 'contractSite';
 
 export interface BuildingDef {
@@ -365,6 +371,60 @@ export const BUILDINGS: Record<BuildingTypeId, BuildingDef> = {
     buses: 4,
     cost: cost(6000, { prefabStructures: 20, machinery: 3 }),
     buildHours: 4,
+  }),
+  researchLab: def({
+    id: 'researchLab',
+    name: 'Research lab',
+    plot: 'build',
+    jobs: { scientist: 3 },
+    powerKw: -300,
+    cost: cost(25000, { prefabStructures: 30, machinery: 2, electronics: 2 }),
+    buildHours: 6,
+  }),
+  patentLab: def({
+    id: 'patentLab',
+    name: 'Patent lab',
+    plot: 'build',
+    jobs: { scientist: 4 },
+    powerKw: -400,
+    cost: cost(40000, { prefabStructures: 30, electronics: 4 }),
+    buildHours: 8,
+  }),
+  clinic: def({
+    id: 'clinic',
+    name: 'Clinic',
+    plot: 'build',
+    jobs: { technician: 2 },
+    powerKw: -120,
+    cost: cost(10000, { prefabStructures: 25, machinery: 1 }),
+    buildHours: 4,
+  }),
+  recreationCentre: def({
+    id: 'recreationCentre',
+    name: 'Recreation centre',
+    plot: 'build',
+    jobs: { technician: 2 },
+    powerKw: -150,
+    cost: cost(8000, { prefabStructures: 30, glass: 10 }),
+    buildHours: 4,
+  }),
+  trainingCentre: def({
+    id: 'trainingCentre',
+    name: 'Training centre',
+    plot: 'build',
+    jobs: { technician: 2, engineer: 1 },
+    powerKw: -150,
+    cost: cost(15000, { prefabStructures: 30, machinery: 2 }),
+    buildHours: 6,
+  }),
+  arcology: def({
+    id: 'arcology',
+    name: 'Arcology',
+    plot: 'build',
+    powerKw: -500,
+    housing: { capacity: 320, quality: 30 },
+    cost: cost(60000, { prefabStructures: 250, glass: 60, steel: 40 }),
+    buildHours: 14,
   }),
   // Work site of an infrastructure contract: its job slots follow the contract's stage.
   contractSite: def({

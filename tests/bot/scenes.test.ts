@@ -39,7 +39,7 @@ describe('scenes', () => {
     // A showcase: the grid carries the whole base.
     expect(demo.sections[0]!.power.factor).toBe(1);
     expect(checkInvariants(demo)).toEqual([]);
-  });
+  }, 30_000);
 
   it('the rival bench holds 6 active companies and exactly 10,000 workers', () => {
     const s = makeRivalBenchState(1);

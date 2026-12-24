@@ -38,7 +38,7 @@ const height = (g: BufferGeometry) =>
 
 describe('models', () => {
   it('covers every building type and client asset', () => {
-    expect(ALL_MODEL_KEYS).toHaveLength(23);
+    expect(ALL_MODEL_KEYS).toHaveLength(29);
   });
 
   it.each(ALL_MODEL_KEYS)('%s: ≤ 1200 triangles, kit paint, footprint ≤ 18 m, y ≥ 0', (key) => {

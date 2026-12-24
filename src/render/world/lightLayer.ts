@@ -59,6 +59,12 @@ const LIGHT: Partial<Record<ModelKey, Light>> = {
   assemblyWorks: 'work',
   warehouse: 'work',
   roverGarage: 'work',
+  researchLab: 'work',
+  patentLab: 'work',
+  clinic: 'life',
+  recreationCentre: 'life',
+  trainingCentre: 'work',
+  arcology: 'home',
   contractSite: 'work',
   'asset:landingPad': 'cool',
   'asset:commMast': 'cool',
@@ -81,6 +87,7 @@ const BEACONS: Partial<Record<ModelKey, [number, number, number][]>> = {
   ],
   chemicalRefinery: [[-8, 23.2, -4]],
   depot: [[8, 18.8, -4]],
+  arcology: [[0, 46.4, 0]],
   'asset:commMast': [[0, 48.6, 0]],
 };
 

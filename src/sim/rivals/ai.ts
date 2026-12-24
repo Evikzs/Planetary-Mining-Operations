@@ -82,9 +82,11 @@ const PRODUCERS: BuildingTypeId[] = [
   'waferFab',
 ];
 
-/** Goods spent on putting buildings up: a rival keeps these. */
+/** Goods spent on putting buildings up: a rival keeps these. No rival builds an arcology. */
 const MATERIALS = new Set<GoodId>(
-  Object.values(BUILDINGS).flatMap((b) => Object.keys(b.cost.materials) as GoodId[]),
+  Object.values(BUILDINGS)
+    .filter((b) => b.id !== 'arcology')
+    .flatMap((b) => Object.keys(b.cost.materials) as GoodId[]),
 );
 
 /** Raw ore a depot keeps for delivery contracts, as the M1 bot does. */
