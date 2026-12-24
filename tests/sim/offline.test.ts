@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { makeBenchState, makeRivalBenchState } from '../../bot/scenes';
 import { AUCTION } from '../../src/data/auctions';
-import { openLot } from '../../src/sim/auctions';
+import { lotSection, openLot } from '../../src/sim/auctions';
 import { OFFLINE } from '../../src/data/balance';
 import type { Skill } from '../../src/data/buildings';
 import { applyCommand, createGame, step } from '../../src/sim/engine';
@@ -60,12 +60,12 @@ function acrossTheClose() {
   while (s.tick < 44_100) step(s, { mode: 'coarse' }); // 2091-03-31 20:00
   const taken = new Set([
     ...s.sections.map((x) => x.id),
-    ...s.auctions.filter((a) => a.status === 'open').map((a) => a.lot.sectionId),
+    ...s.auctions.filter((a) => a.status === 'open').map((a) => lotSection(a.lot)),
   ]);
   const [mine, theirs] = world.sections[home]!.neighbors.filter((id) => !taken.has(id));
   for (const sectionId of [mine!, theirs!]) applyCommand(s, { t: 'openAuction', sectionId });
   const lotOn = (id: number) =>
-    s.auctions.find((a) => a.status === 'open' && a.lot.sectionId === id)!;
+    s.auctions.find((a) => a.status === 'open' && lotSection(a.lot) === id)!;
   const won = lotOn(mine!);
   const lost = lotOn(theirs!);
   applyCommand(s, { t: 'setProxy', auctionId: won.id, ceilingCents: 30_000_000 });

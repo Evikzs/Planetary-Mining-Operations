@@ -47,6 +47,7 @@ export const ERROR_COPY: Record<CommandError, string> = {
   ALREADY_DONE: 'Your company already knows this.',
   PATENTED: 'Another company holds the patent. Buy a licence, or wait until it expires.',
   QUEUE_FULL: 'The research queue is full. Take a node off it first.',
+  NO_LICENCE: 'No licence is for sale on this node.',
 };
 
 export const BUILDING_STATUS: Record<BuildingStatus, string> = {
@@ -175,6 +176,10 @@ export function alertText(alert: Alert | SimEvent, names: AlertNames): string {
       return `Research done: ${researchName(alert.nodeId)}.`;
     case 'labsIdle':
       return 'Your labs have nothing to work on. Pick a node to research.';
+    case 'nodeLost':
+      return `Another company patented ${researchName(alert.nodeId)} first. Your points on it wait until the patent runs out.`;
+    case 'licenceLost':
+      return `You missed a royalty and lost the licence for ${researchName(alert.nodeId)}.`;
     case 'defaulted':
       return `You missed a payment of ${formatMoney(alert.owedCents)}. Lenders sell your stock until it is paid.`;
     default:
@@ -188,10 +193,14 @@ const RATING_ORDER = ['AAA', 'AA', 'A', 'BBB', 'BB', 'B', 'CCC', 'D'];
 export function newsText(item: NewsItem, name: (id: CompanyId) => string): string {
   switch (item.t) {
     case 'auctionOpened':
+      if (item.nodeId) return `The patent on ${researchName(item.nodeId)} is up for auction.`;
       return `${item.companyId === null ? 'The Lunar Authority' : name(item.companyId)} put section ${item.sectionId} up for auction.`;
     case 'auctionWon':
-      return `${name(item.companyId)} won section ${item.sectionId} for ${formatMoney(item.amountCents)}.`;
+      return `${name(item.companyId)} won ${item.nodeId ? `the patent on ${researchName(item.nodeId)}` : `section ${item.sectionId}`} for ${formatMoney(item.amountCents)}.`;
     case 'auctionUnsold':
+      if (item.nodeId) {
+        return `The patent on ${researchName(item.nodeId)} found no buyer. Anyone may research it now.`;
+      }
       return `Section ${item.sectionId} found no buyer.`;
     case 'stakeDisclosed':
       return `${name(item.holder)} now holds ${Math.round(item.pct * 100)}% of ${name(item.companyId)}.`;
@@ -213,6 +222,14 @@ export function newsText(item: NewsItem, name: (id: CompanyId) => string): strin
       return `${name(item.companyId)} closed ${item.label} with a ${item.netIncomeCents < 0 ? 'loss' : 'profit'} of ${formatMoney(Math.abs(item.netIncomeCents))}.`;
     case 'debtWrittenOff':
       return `Lenders wrote off ${formatMoney(item.cents)} that ${name(item.companyId)} owed.`;
+    case 'patentGranted':
+      return `${name(item.companyId)} patented ${researchName(item.nodeId)}.`;
+    case 'licenceBought':
+      return `${name(item.companyId)} bought a licence for ${researchName(item.nodeId)} from ${name(item.holder)} for ${formatMoney(item.cents)}.`;
+    case 'licenceLost':
+      return `${name(item.companyId)} missed a royalty and lost the licence for ${researchName(item.nodeId)}.`;
+    case 'patentExpired':
+      return `The patent on ${researchName(item.nodeId)} ran out. Anyone may research it now.`;
     default:
       return 'News from the Moon.';
   }

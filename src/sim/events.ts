@@ -1,10 +1,17 @@
 import type { GoodId } from '../data/goods';
-import type { ResearchId } from '../data/research';
+import type { NodeId, ResearchId } from '../data/research';
 import { PLAYER, type CompanyId } from './companies';
 import type { Rating } from './finance/credit';
 
 /** Events about one company's sections, buildings, workers, orders or contracts name it. */
 type Of<E> = E & { companyId: CompanyId };
+
+/** The lot an auction event is about: a section, or a patent on a node. */
+interface OnLot {
+  auctionId: number;
+  sectionId: number | null;
+  nodeId?: NodeId;
+}
 
 // Later tasks add members to this union.
 export type SimEvent =
@@ -46,17 +53,23 @@ export type SimEvent =
     }>
   | { t: 'stakeDisclosed'; holder: CompanyId; companyId: CompanyId; pct: number }
   | Of<{ t: 'dividendPaid'; perShareCents: number }>
-  | { t: 'auctionOpened'; auctionId: number; sectionId: number; companyId: CompanyId | null }
+  | ({ t: 'auctionOpened'; companyId: CompanyId | null } & OnLot)
   | Of<{ t: 'bidPlaced'; auctionId: number; amountCents: number }>
-  | Of<{ t: 'auctionWon'; auctionId: number; sectionId: number; amountCents: number }>
-  | { t: 'auctionUnsold'; auctionId: number; sectionId: number }
+  | Of<{ t: 'auctionWon'; amountCents: number } & OnLot>
+  | ({ t: 'auctionUnsold' } & OnLot)
   | Of<{ t: 'bidDefaulted'; auctionId: number }>
   | Of<{ t: 'bankrupt' }>
   | Of<{ t: 'rivalFounded' }>
   | Of<{ t: 'debtWrittenOff'; cents: number }>
   | Of<{ t: 'nodeDone'; nodeId: ResearchId }>
   /** Points pile up and no node takes them. */
-  | Of<{ t: 'labsIdle' }>;
+  | Of<{ t: 'labsIdle' }>
+  | Of<{ t: 'patentGranted'; nodeId: NodeId }>
+  /** Somebody else patented a node this company was working on. */
+  | Of<{ t: 'nodeLost'; nodeId: NodeId }>
+  | Of<{ t: 'licenceBought'; nodeId: NodeId; holder: CompanyId; cents: number }>
+  | Of<{ t: 'licenceLost'; nodeId: NodeId }>
+  | { t: 'patentExpired'; nodeId: NodeId };
 
 /** Whether the player should hear of an event: its own, a public offer, or market-wide news. */
 export function forPlayer(e: SimEvent): boolean {

@@ -26,7 +26,14 @@ import type { NeedsMet } from './people/needs';
 import { indexOfId, SKILL_CODE, SKILL_OF, workerName } from './people/store';
 import type { Building, BuildingStatus, Company, GameState, Priority } from './state';
 import type { CompanyColour } from '../data/companies';
-import { leadingBid, listingFeeCents, minBidCents, type Auction, type Lot } from './auctions';
+import {
+  leadingBid,
+  listingFeeCents,
+  lotSection,
+  minBidCents,
+  type Auction,
+  type Lot,
+} from './auctions';
 import {
   activeCompany,
   cashAccount,
@@ -151,6 +158,8 @@ export interface ListingView {
 export interface AuctionView {
   id: number;
   lot: Lot;
+  /** The section the lot sells; null for a patent. */
+  sectionId: number | null;
   status: Auction['status'];
   endTick: number;
   reserveCents: number;
@@ -293,7 +302,7 @@ const isSite = (b: Building) => b.type === 'contractSite';
 export function worldSignature(state: GameState): string {
   return JSON.stringify([
     state.sections.map((s) => [s.id, s.owner, s.roadNet?.polylines.length ?? 0]),
-    state.auctions.filter((a) => a.status === 'open').map((a) => a.lot.sectionId),
+    state.auctions.filter((a) => a.status === 'open').map((a) => lotSection(a.lot)),
     state.companies.map((c) => c.status),
     state.buildings.map((b) => [
       b.id,
@@ -310,7 +319,7 @@ export function buildWorldView(state: GameState, version: number): WorldView {
   const world = worldOf(state);
   const ownerOf = new Map(state.sections.map((s) => [s.id, s.owner]));
   const onAuction = new Set(
-    state.auctions.filter((a) => a.status === 'open').map((a) => a.lot.sectionId),
+    state.auctions.filter((a) => a.status === 'open').map((a) => lotSection(a.lot)),
   );
   return {
     version,
@@ -429,6 +438,7 @@ function auctionViews(state: GameState): AuctionView[] {
     return {
       id: a.id,
       lot: { ...a.lot },
+      sectionId: lotSection(a.lot),
       status: a.status,
       endTick: a.endTick,
       reserveCents: a.reserveCents,

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AUCTION } from '../../../src/data/auctions';
 import { ARCHETYPES } from '../../../src/data/companies';
-import { openLot } from '../../../src/sim/auctions';
+import { lotSection, openLot } from '../../../src/sim/auctions';
 import type { Command } from '../../../src/sim/commands';
 import { cashAccount, PLAYER, type CompanyId } from '../../../src/sim/companies';
 import { applyCommand, createGame, step, SYSTEMS } from '../../../src/sim/engine';
@@ -100,7 +100,7 @@ describe('rival AI: finance and auctions', () => {
     const s = founded();
     const sid = neighbourOf(s, 1);
     expect(applyCommand(s, { t: 'openAuction', sectionId: sid })).toEqual({ ok: true });
-    const a = s.auctions.find((x) => x.lot.sectionId === sid && x.status === 'open')!;
+    const a = s.auctions.find((x) => lotSection(x.lot) === sid && x.status === 'open')!;
     expect(
       applyCommand(s, { t: 'setProxy', auctionId: a.id, ceilingCents: AUCTION.reserveCents }),
     ).toEqual({ ok: true });

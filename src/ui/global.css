@@ -1789,6 +1789,15 @@ select option {
   display: block;
 }
 
+/* A patent's lot opens under its line. */
+.orders li:has(> .auction) {
+  flex-wrap: wrap;
+}
+
+.orders .auction {
+  flex-basis: 100%;
+}
+
 .orders .action.quiet {
   margin-top: 0;
 }

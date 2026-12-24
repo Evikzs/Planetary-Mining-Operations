@@ -1,6 +1,8 @@
 import { balance } from './ledger';
 import type { GameState } from './state';
+import { companyOf } from './companies';
 import { booksBalanced } from './finance/books';
+import { patentOn } from './research/state';
 
 /** Debug checks run after every tick in dev builds. */
 export function checkInvariants(state: GameState): string[] {
@@ -53,6 +55,17 @@ export function checkInvariants(state: GameState): string[] {
     for (const h of state.holdings) if (h.companyId === l.companyId) held += h.shares;
     if (held > l.outstanding)
       problems.push(`company ${l.companyId}: ${held} shares held of ${l.outstanding} outstanding`);
+  }
+  for (const l of state.licences) {
+    const patent = patentOn(state, l.nodeId);
+    if (!patent) problems.push(`company ${l.companyId} licenses ${l.nodeId}, which has no patent`);
+    if (patent?.holder === l.companyId)
+      problems.push(`company ${l.companyId} licenses its own patent on ${l.nodeId}`);
+  }
+  for (const p of state.patents) {
+    if (p.expired || p.holder === null) continue;
+    if (companyOf(state, p.holder)?.status !== 'active')
+      problems.push(`the patent on ${p.nodeId} is held by ${p.holder}, which does not trade`);
   }
   for (const c of state.companies) problems.push(...booksBalanced(state, c.id));
   return problems;

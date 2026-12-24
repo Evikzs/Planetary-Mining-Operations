@@ -1,5 +1,6 @@
 import { perSkill } from '../../data/buildings';
 import { ARCHETYPES, REPLACEMENT_NAMES, RIVALS, type CompanyColour } from '../../data/companies';
+import { lotSection } from '../auctions';
 import { grantCharter } from '../build/founding';
 import { makeCompany, playerCompany, type Archetype, type CompanyState } from '../companies';
 import type { GameState } from '../state';
@@ -32,7 +33,7 @@ export function chooseCharter(state: GameState, archetype: Archetype): number | 
   const goods = new Set(ARCHETYPES[archetype].goods);
   const dist = hopsFromOwned(state);
   const onAuction = new Set(
-    state.auctions.filter((a) => a.status === 'open').map((a) => a.lot.sectionId),
+    state.auctions.filter((a) => a.status === 'open').map((a) => lotSection(a.lot)),
   );
   const richness = new Map<number, number>();
   for (const p of world.plots) {

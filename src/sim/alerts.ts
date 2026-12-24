@@ -17,6 +17,8 @@ const ALERT_TYPES = new Set<SimEvent['t']>([
   'debtWrittenOff',
   'nodeDone',
   'labsIdle',
+  'nodeLost',
+  'licenceLost',
 ]);
 const KEPT = 20;
 

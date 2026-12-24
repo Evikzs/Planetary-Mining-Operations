@@ -19,6 +19,7 @@ import {
   AuctionPanel,
   leaderOf,
   LOT_KIND,
+  lotName,
   OpenAuction,
   timeLeft,
 } from '../components/AuctionPanel';
@@ -322,8 +323,10 @@ function focusOf(
 /** The selected section's lot, or a way to open one; then every open lot. */
 function LandAndAuctions(props: { snap: UiSnapshot; sectionId: number; owned: boolean }) {
   const { snap, sectionId, owned } = props;
+  // A patent has no place on the map: its lot opens here, in the list.
+  const [patentLot, setPatentLot] = useState<number | null>(null);
   const open = snap.auctions.filter((a) => a.status === 'open');
-  const here = open.find((a) => a.lot.sectionId === sectionId);
+  const here = open.find((a) => a.sectionId === sectionId);
   return (
     <section aria-labelledby="build-land">
       <h3 id="build-land">Land and auctions</h3>
@@ -340,9 +343,13 @@ function LandAndAuctions(props: { snap: UiSnapshot; sectionId: number; owned: bo
               <button
                 type="button"
                 class="action small quiet"
-                onClick={() => (selection.value = { kind: 'section', id: a.lot.sectionId })}
+                aria-expanded={a.sectionId === null ? patentLot === a.id : undefined}
+                onClick={() => {
+                  if (a.sectionId === null) setPatentLot(patentLot === a.id ? null : a.id);
+                  else selection.value = { kind: 'section', id: a.sectionId };
+                }}
               >
-                Section {a.lot.sectionId}
+                {lotName(a)}
               </button>{' '}
               {LOT_KIND[a.lot.kind]}
               <span class="meta">
@@ -351,6 +358,7 @@ function LandAndAuctions(props: { snap: UiSnapshot; sectionId: number; owned: bo
               </span>
             </span>
             <span class="num">{timeLeft(snap, a)}</span>
+            {patentLot === a.id && <AuctionPanel auctionId={a.id} />}
           </li>
         ))}
       </ul>

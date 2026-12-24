@@ -3,7 +3,7 @@ import { AUCTION } from '../src/data/auctions';
 import { BUILDINGS, RECIPES, type BuildingTypeId, type RecipeId } from '../src/data/buildings';
 import { MIN_LOAN_CENTS } from '../src/data/finance';
 import { GOOD_IDS, GOODS, type GoodId } from '../src/data/goods';
-import { minBidCents } from '../src/sim/auctions';
+import { lotSection, minBidCents } from '../src/sim/auctions';
 import { plotOccupied } from '../src/sim/build/construction';
 import type { Command } from '../src/sim/commands';
 import { cashAccount, PLAYER, playerCompany, type CompanyId } from '../src/sim/companies';
@@ -280,7 +280,7 @@ function expand(s: GameState): Command[] {
   const cmds: Command[] = [];
   if (!open.some((a) => a.proxies.some((p) => p.companyId === PLAYER))) {
     const lot = open.find((a) => a.lot.kind === 'section' && near.has(a.lot.sectionId));
-    if (lot) {
+    if (lot?.lot.kind === 'section') {
       const ceiling = Math.floor(
         Math.min(
           1.5 * sectionValueCents(s, lot.lot.sectionId, AUCTION.valueHorizonDays),
@@ -293,7 +293,7 @@ function expand(s: GameState): Command[] {
     }
   }
   if (!open.some((a) => a.openedBy === PLAYER)) {
-    const free = [...near].filter((id) => !open.some((a) => a.lot.sectionId === id));
+    const free = [...near].filter((id) => !open.some((a) => lotSection(a.lot) === id));
     const anorthite = free.find((id) =>
       world.plots.some((p) => p.sectionId === id && p.deposit?.goodId === 'anorthite'),
     );

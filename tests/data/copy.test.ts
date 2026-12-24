@@ -42,6 +42,7 @@ describe('copy', () => {
       ALREADY_DONE: 'Your company already knows this.',
       PATENTED: 'Another company holds the patent. Buy a licence, or wait until it expires.',
       QUEUE_FULL: 'The research queue is full. Take a node off it first.',
+      NO_LICENCE: 'No licence is for sale on this node.',
     });
   });
 

@@ -1,4 +1,5 @@
 import { AUCTION } from '../data/auctions';
+import type { NodeId } from '../data/research';
 import { ownSection } from './build/sections';
 import { fail, OK, type CommandResult } from './commands';
 import {
@@ -13,6 +14,8 @@ import type { SimEvent } from './events';
 import { cashOut } from './finance/books';
 import { payDue } from './finance/credit';
 import { modifiersOf } from './research/modifiers';
+import { settlePatentLot } from './research/patents';
+import { patentOn } from './research/state';
 import { returnSection, takeOverSection } from './rivals/solvency';
 import { createRng, deriveSeed } from './rng';
 import { newId, type GameState } from './state';
@@ -20,7 +23,19 @@ import { worldOf } from './world/luna';
 
 export type Lot =
   | { kind: 'section'; sectionId: number }
-  | { kind: 'assets'; sectionId: number; fromCompanyId: CompanyId };
+  | { kind: 'assets'; sectionId: number; fromCompanyId: CompanyId }
+  | { kind: 'patent'; nodeId: NodeId; fromCompanyId: CompanyId };
+
+/** The section a lot sells; null for a patent. */
+export const lotSection = (lot: Lot): number | null =>
+  lot.kind === 'patent' ? null : lot.sectionId;
+
+/** What an event says of a lot. */
+const onLot = (a: Auction) => ({
+  auctionId: a.id,
+  sectionId: lotSection(a.lot),
+  ...(a.lot.kind === 'patent' ? { nodeId: a.lot.nodeId } : {}),
+});
 
 export interface Bid {
   companyId: CompanyId;
@@ -76,9 +91,9 @@ export function minBidCents(state: GameState, a: Auction, co: CompanyId): number
 }
 
 const isOpenOn = (state: GameState, sectionId: number) =>
-  state.auctions.some((a) => a.status === 'open' && a.lot.sectionId === sectionId);
+  state.auctions.some((a) => a.status === 'open' && lotSection(a.lot) === sectionId);
 
-/** Opens a lot; C11 opens company-assets lots with it too. */
+/** Opens a lot; a bankruptcy opens assets and patent lots with it too. */
 export function openLot(
   state: GameState,
   lot: Lot,
@@ -100,12 +115,7 @@ export function openLot(
     priceCents: null,
   };
   state.auctions.push(auction);
-  events.push({
-    t: 'auctionOpened',
-    auctionId: auction.id,
-    sectionId: lot.sectionId,
-    companyId: openedBy,
-  });
+  events.push({ t: 'auctionOpened', ...onLot(auction), companyId: openedBy });
   return auction;
 }
 
@@ -199,7 +209,7 @@ function biddable(
     return fail('LOW_REPUTATION');
   }
   // A seized company cannot buy back its own assets.
-  if (a.lot.kind === 'assets' && a.lot.fromCompanyId === actor) return fail('NOT_FOR_SALE');
+  if ('fromCompanyId' in a.lot && a.lot.fromCompanyId === actor) return fail('NOT_FOR_SALE');
   return a;
 }
 
@@ -238,17 +248,22 @@ export function setProxy(
   return OK;
 }
 
+/** Whether a lot is still there to sell: the patent runs, or the land has not changed hands. */
+function forSale(state: GameState, lot: Lot): boolean {
+  if (lot.kind === 'patent') return patentOn(state, lot.nodeId)?.holder === null;
+  return sectionOwner(state, lot.sectionId) === (lot.kind === 'assets' ? lot.fromCompanyId : null);
+}
+
 /** The leader pays, else the next company in line, each at its own best bid. */
 function settle(state: GameState, a: Auction, events: SimEvent[]): void {
-  // Changed hands meanwhile: nothing left to sell.
-  const seller = a.lot.kind === 'assets' ? a.lot.fromCompanyId : null;
-  if (sectionOwner(state, a.lot.sectionId) !== seller) {
+  const { lot } = a;
+  if (!forSale(state, lot)) {
     a.status = 'unsold';
-    events.push({ t: 'auctionUnsold', auctionId: a.id, sectionId: a.lot.sectionId });
+    events.push({ t: 'auctionUnsold', ...onLot(a) });
     return;
   }
   // A seizure whose debt was paid before the close is withdrawn: the land stays with its owner.
-  const owner = seller === null ? undefined : companyOf(state, seller);
+  const owner = lot.kind === 'assets' ? companyOf(state, lot.fromCompanyId) : undefined;
   if (owner?.status === 'active' && !owner.credit.default) {
     a.status = 'unsold';
     return;
@@ -261,33 +276,42 @@ function settle(state: GameState, a: Auction, events: SimEvent[]): void {
   const ranked = [...best.values()].sort((x, y) => y.score - x.score || x.tick - y.tick);
   for (const b of ranked) {
     if (!activeCompany(state, b.companyId)) continue;
-    if (!payDue(state, b.companyId, b.amountCents, { to: 'asset' }, 'investing')) {
+    // A patent is an expense, like the research it stands for.
+    const paid =
+      lot.kind === 'patent'
+        ? payDue(state, b.companyId, b.amountCents, { to: 'expense', line: 'fees' }, 'operating')
+        : payDue(state, b.companyId, b.amountCents, { to: 'asset' }, 'investing');
+    if (!paid) {
       changeReputation(state, b.companyId, -AUCTION.bidDefaultRep);
       events.push({ t: 'bidDefaulted', auctionId: a.id, companyId: b.companyId });
       continue;
     }
-    if (a.lot.kind === 'assets') {
-      takeOverSection(state, a.lot.sectionId, b.companyId, b.amountCents);
+    if (lot.kind === 'patent') {
+      settlePatentLot(state, lot.nodeId, b.companyId);
+    } else if (lot.kind === 'assets') {
+      takeOverSection(state, lot.sectionId, b.companyId, b.amountCents);
     } else {
       companyOf(state, b.companyId)!.books.landCents += b.amountCents;
-      ownSection(state, a.lot.sectionId, b.companyId).landCents = b.amountCents;
+      ownSection(state, lot.sectionId, b.companyId).landCents = b.amountCents;
     }
     a.status = 'won';
     a.winner = b.companyId;
     a.priceCents = b.amountCents;
     events.push({
       t: 'auctionWon',
-      auctionId: a.id,
+      ...onLot(a),
       companyId: b.companyId,
-      sectionId: a.lot.sectionId,
       amountCents: b.amountCents,
     });
-    events.push({ t: 'sectionBought', sectionId: a.lot.sectionId, companyId: b.companyId });
+    if (lot.kind !== 'patent') {
+      events.push({ t: 'sectionBought', sectionId: lot.sectionId, companyId: b.companyId });
+    }
     return;
   }
   a.status = 'unsold';
-  events.push({ t: 'auctionUnsold', auctionId: a.id, sectionId: a.lot.sectionId });
-  if (a.lot.kind === 'assets') returnSection(state, a.lot.sectionId, events);
+  events.push({ t: 'auctionUnsold', ...onLot(a) });
+  if (lot.kind === 'assets') returnSection(state, lot.sectionId, events);
+  if (lot.kind === 'patent') settlePatentLot(state, lot.nodeId, null);
 }
 
 /** Every 12 game hours the Lunar Authority puts one section next to an owned one on auction. */

@@ -1,7 +1,7 @@
 import { AUCTION } from '../../data/auctions';
 import { DEFAULT_GRACE_HOURS, SOLVENCY } from '../../data/finance';
 import type { GoodId } from '../../data/goods';
-import { openLot, withdrawBids } from '../auctions';
+import { lotSection, openLot, withdrawBids } from '../auctions';
 import { cashAccount, changeReputation, companyOf, type CompanyId } from '../companies';
 import { failContract } from '../contracts/contracts';
 import type { System } from '../engine';
@@ -18,6 +18,7 @@ import { delist } from '../finance/shares';
 import { balance } from '../ledger';
 import { closeOrder } from '../market/orders';
 import { removeWorkerAt } from '../people/store';
+import { endResearch } from '../research/patents';
 import type { GameState } from '../state';
 import { foundRival, nextRivalName } from './founding';
 
@@ -149,6 +150,7 @@ export function bankrupt(state: GameState, co: CompanyId, events: SimEvent[]): v
     if (k.holder === co && k.status === 'active') failContract(state, events, k);
   }
   withdrawBids(state, co, events);
+  endResearch(state, co, events);
   // Its cash pays what it can; the lenders write off the rest.
   const paid = payDebts(state, co, balance(state.ledger, cashAccount(co)));
   cashOut(state, co, paid, { to: 'liability' }, 'financing');
@@ -167,7 +169,7 @@ function seize(state: GameState, co: CompanyId, events: SimEvent[]): void {
     const onSale = new Set(
       state.auctions
         .filter((a) => a.status === 'open' && a.lot.kind === 'assets')
-        .map((a) => a.lot.sectionId),
+        .map((a) => lotSection(a.lot)),
     );
     for (const s of others) if (!onSale.has(s.id)) auctionAssets(state, co, s.id, events);
     return;

@@ -187,7 +187,7 @@ function sectionView(id: number, w: WorldView, snap: UiSnapshot | null): View | 
       },
     );
   }
-  const lot = snap?.auctions.find((a) => a.status === 'open' && a.lot.sectionId === id);
+  const lot = snap?.auctions.find((a) => a.status === 'open' && a.sectionId === id);
   return {
     title: `Section ${s.id}`,
     facts,

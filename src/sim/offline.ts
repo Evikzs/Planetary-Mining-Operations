@@ -44,6 +44,7 @@ const ALERT_TYPES = new Set<SimEvent['t']>([
   'bidDefaulted',
   'defaulted',
   'debtWrittenOff',
+  'licenceLost',
 ]);
 
 /** The alerts worth showing on return, one per type and place. */
@@ -60,7 +61,9 @@ export function awayAlerts(events: SimEvent[]): SimEvent[] {
             ? e.buildingId
             : e.t === 'contractFailed'
               ? e.contractId
-              : '';
+              : e.t === 'licenceLost'
+                ? e.nodeId
+                : '';
     const key = `${e.t}:${where}`;
     if (!kept.has(key)) kept.set(key, e);
   }

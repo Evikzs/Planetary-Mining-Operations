@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AUCTION } from '../../src/data/auctions';
-import { bidScore, minBidCents, openLot } from '../../src/sim/auctions';
+import { bidScore, lotSection, minBidCents, openLot } from '../../src/sim/auctions';
 import { ownSection } from '../../src/sim/build/sections';
 import { cashAccount, PLAYER, playerCompany, sectionOwner } from '../../src/sim/companies';
 import { applyCommand, createGame, step } from '../../src/sim/engine';
@@ -8,6 +8,7 @@ import type { SimEvent } from '../../src/sim/events';
 import { booksBalanced, cashOut } from '../../src/sim/finance/books';
 import { balance } from '../../src/sim/ledger';
 import type { GameState } from '../../src/sim/state';
+import { buildUiSnapshot, buildWorldView } from '../../src/sim/views';
 import { worldOf } from '../../src/sim/world/luna';
 import { addTestCompany } from '../helpers/companies';
 
@@ -27,7 +28,7 @@ function freeSection(s: GameState, skip: number[] = []): number {
     (x) =>
       sectionOwner(s, x.id) === null &&
       !skip.includes(x.id) &&
-      !s.auctions.some((a) => a.status === 'open' && a.lot.sectionId === x.id),
+      !s.auctions.some((a) => a.status === 'open' && lotSection(a.lot) === x.id),
   )!.id;
 }
 function open(s: GameState, actor = PLAYER) {
@@ -56,7 +57,7 @@ describe('auctions', () => {
       reserveCents: AUCTION.reserveCents,
     });
     expect(a.endTick).toBe(a.openTick + AUCTION.durationTicks);
-    expect(applyCommand(s, { t: 'openAuction', sectionId: a.lot.sectionId }, 1)).toEqual({
+    expect(applyCommand(s, { t: 'openAuction', sectionId: lotSection(a.lot)! }, 1)).toEqual({
       ok: false,
       error: 'NOT_FOR_SALE',
     });
@@ -147,12 +148,12 @@ describe('auctions', () => {
     expect(events.filter((e) => e.t === 'auctionWon')).toEqual([
       expect.objectContaining({
         companyId: PLAYER,
-        sectionId: a.lot.sectionId,
+        sectionId: lotSection(a.lot)!,
         amountCents: 4_000_000,
       }),
     ]);
     expect(a).toMatchObject({ status: 'won', winner: PLAYER, priceCents: 4_000_000 });
-    const section = s.sections.find((x) => x.id === a.lot.sectionId)!;
+    const section = s.sections.find((x) => x.id === lotSection(a.lot)!)!;
     expect(section.owner).toBe(PLAYER);
     expect(section.roadNet).not.toBeNull();
     expect(s.buildings.some((b) => b.sectionId === section.id && b.type === 'depot')).toBe(true);
@@ -221,11 +222,11 @@ describe('auctions', () => {
     const a = open(s);
     applyCommand(s, { t: 'placeBid', auctionId: a.id, amountCents: 4_000_000 }, 1);
     // Something else hands the same section to the player.
-    ownSection(s, a.lot.sectionId, PLAYER);
+    ownSection(s, lotSection(a.lot)!, PLAYER);
     const events = run(s, AUCTION.durationTicks + 5);
     expect(a.status).toBe('unsold');
     expect(events.filter((e) => e.t === 'auctionWon')).toEqual([]);
-    expect(s.sections.filter((x) => x.id === a.lot.sectionId)).toHaveLength(1);
+    expect(s.sections.filter((x) => x.id === lotSection(a.lot)!)).toHaveLength(1);
   });
 
   it('coarse steps settle the same winner and price as fine ticks', () => {
@@ -265,6 +266,38 @@ describe('auctions', () => {
     const next = step(s, { mode: 'coarse' });
     expect(s.tick % 720).toBe(0);
     expect(next.filter((e) => e.t === 'auctionOpened')).toEqual([]);
+  });
+
+  it('a patent lot takes bids beside section lots', () => {
+    const s = twoCompanies();
+    s.patents = [
+      { nodeId: 'X4', holder: null, grantedTick: 0, expiresTick: 1_000_000, expired: false },
+    ];
+    const lot = { kind: 'patent', nodeId: 'X4', fromCompanyId: 7 } as const;
+    const patent = openLot(s, lot, null, 4_200_000, []);
+    const land = open(s);
+    expect([lotSection(patent.lot), lotSection(land.lot)]).toEqual([null, expect.any(Number)]);
+    // The map and the views of land leave the patent out.
+    const marked = buildWorldView(s, 1).sections.filter((x) => x.onAuction);
+    expect(marked.map((x) => x.id)).toEqual([lotSection(land.lot)]);
+    expect(buildUiSnapshot(s).auctions.map((a) => a.sectionId)).toEqual([
+      null,
+      lotSection(land.lot),
+    ]);
+    // Proxies and the soft close hold for it like for any lot.
+    applyCommand(s, { t: 'setProxy', auctionId: patent.id, ceilingCents: 6_000_000 });
+    applyCommand(s, { t: 'setProxy', auctionId: patent.id, ceilingCents: 5_000_000 }, 1);
+    run(s, patent.endTick - s.tick - 5);
+    expect(leaderOf(patent)).toMatchObject({ companyId: PLAYER });
+    const end = patent.endTick;
+    applyCommand(s, { t: 'setProxy', auctionId: patent.id, ceilingCents: 5_600_000 }, 1);
+    expect(patent.endTick).toBeGreaterThan(end);
+    run(s, patent.endTick - s.tick);
+    expect(patent).toMatchObject({ status: 'won', winner: PLAYER });
+    expect(s.sections.filter((x) => x.owner === PLAYER)).toHaveLength(1);
+    expect(s.patents[0]!.holder).toBe(PLAYER);
+    expect(playerCompany(s)!.research.done).toEqual(['X4']);
+    expect(booksBalanced(s, PLAYER)).toEqual([]);
   });
 });
 

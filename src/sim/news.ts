@@ -18,6 +18,10 @@ export const NEWS_TYPES: ReadonlySet<SimEvent['t']> = new Set<SimEvent['t']>([
   'dividendPaid',
   'monthClosed',
   'debtWrittenOff',
+  'patentGranted',
+  'licenceBought',
+  'licenceLost',
+  'patentExpired',
 ]);
 
 const NEWS_KEPT = 30;

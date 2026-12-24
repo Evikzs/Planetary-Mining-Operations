@@ -47,6 +47,7 @@ import { foundRivals } from './rivals/founding';
 import { rivalsSystem } from './rivals/ai';
 import { solvencySystem } from './rivals/solvency';
 import { newsSystem } from './news';
+import { buyLicence } from './research/patents';
 import { queueResearch, researchSystem, startResearch, unqueueResearch } from './research/research';
 
 export type StepMode = 'fine' | 'coarse';
@@ -187,6 +188,8 @@ export function applyCommand(
       return queueResearch(state, cmd.nodeId, actor);
     case 'unqueueResearch':
       return unqueueResearch(state, cmd.nodeId, actor);
+    case 'buyLicence':
+      return buyLicence(state, cmd.nodeId, actor);
     case 'setWageLevel': {
       const company = activeCompany(state, actor);
       if (!company) return fail('NOT_FOUNDED');

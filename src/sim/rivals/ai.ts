@@ -10,7 +10,7 @@ import {
 import { ARCHETYPES, OFFER_WAIT_HOURS, type ArchetypeWeights } from '../../data/companies';
 import { MIN_LOAN_CENTS } from '../../data/finance';
 import { GOODS, type GoodId } from '../../data/goods';
-import { leadingBid, listingFeeCents, minBidCents, type Auction } from '../auctions';
+import { leadingBid, listingFeeCents, lotSection, minBidCents, type Auction } from '../auctions';
 import type { Command, CommandResult } from '../commands';
 import { cashAccount, type Archetype, type CompanyId, type CompanyState } from '../companies';
 import { maxActive } from '../contracts/rewards';
@@ -482,6 +482,7 @@ const recipeInputs: OptionSource = (v) =>
 /** A lot's worth to a rival: ten days of its deposits' best margins times its appetite for land; on
  * a company's assets, half the buildings' book value as well. */
 function lotValueCents(v: RivalView, a: Auction): number {
+  if (a.lot.kind === 'patent') return 0;
   let value = sectionValueCents(v.state, a.lot.sectionId, AUCTION.valueHorizonDays) * v.w.expand;
   if (a.lot.kind === 'assets') {
     for (const b of v.state.buildings) {
@@ -496,7 +497,7 @@ function bestFreeSection(v: RivalView, open: Auction[]): number | null {
   const world = worldOf(v.state);
   const taken = new Set([
     ...v.state.sections.map((s) => s.id),
-    ...open.map((a) => a.lot.sectionId),
+    ...open.map((a) => lotSection(a.lot)),
   ]);
   const near = [...new Set(v.sections.flatMap((s) => world.sections[s.id]!.neighbors))].filter(
     (id) => !taken.has(id),

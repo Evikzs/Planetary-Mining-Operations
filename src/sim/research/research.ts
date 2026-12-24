@@ -12,12 +12,14 @@ import {
 } from '../../data/research';
 import { sectionState } from '../build/sections';
 import { fail, OK, type CommandResult } from '../commands';
+import { minuteOfDay, tickToDate } from '../clock';
 import { activeCompany, buildingOwner, companyOf, PLAYER, type CompanyId } from '../companies';
 import type { System } from '../engine';
 import type { SimEvent } from '../events';
 import { staffing, workforceProductivity } from '../people/jobs';
 import type { GameState } from '../state';
 import { hasNode, modifiersOf } from './modifiers';
+import { expirePatents, grantPatent, payRoyalties } from './patents';
 import { patentOn, type ResearchState } from './state';
 
 export type NodeStatus =
@@ -111,6 +113,7 @@ export function finishNode(
   if (isRepeat(id)) r.repeats = { ...r.repeats, [id]: (r.repeats[id] ?? 0) + 1 };
   else r.done.push(id);
   events.push({ t: 'nodeDone', companyId: co, nodeId: id });
+  if (!isRepeat(id)) grantPatent(state, co, id, events);
   for (const c of state.companies) if (c.status === 'active') settleQueue(state, c.id);
 }
 
@@ -205,11 +208,16 @@ export function unqueueResearch(state: GameState, id: ResearchId, actor: Company
   return OK;
 }
 
-/** Each game hour every company's labs add their points. */
+/** Each game hour: patents that run out, royalties on the first of the month, labs' points. */
 export const researchSystem: System = {
   id: 'research',
   step(state, ctx) {
     if (state.tick % 60 !== 0) return;
+    expirePatents(state, ctx.events);
+    // Before the month closes, so that the fees stand in the month they are for.
+    if (tickToDate(state.tick).day === 1 && minuteOfDay(state.tick) === 0) {
+      payRoyalties(state, ctx.events);
+    }
     for (const c of state.companies) {
       if (c.status !== 'active') continue;
       const rate = rpPerHour(state, c.id);

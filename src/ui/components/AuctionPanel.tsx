@@ -1,6 +1,7 @@
 import { useId, useState } from 'preact/hooks';
 import { ui } from '../../client/store';
 import { AUCTION } from '../../data/auctions';
+import { researchName } from '../../data/research';
 import { formatGameDate } from '../../sim/clock';
 import type { AuctionView, UiSnapshot } from '../../sim/views';
 import { formatGameDuration, formatMoney } from '../format';
@@ -10,7 +11,12 @@ import { ErrorText, useCommand } from './command';
 export const LOT_KIND: Record<AuctionView['lot']['kind'], string> = {
   section: 'Section rights',
   assets: 'Company assets',
+  patent: 'Patent',
 };
+
+/** What a lot sells: 'Section 23', or the node a patent is on. */
+export const lotName = (a: AuctionView): string =>
+  a.lot.kind === 'patent' ? researchName(a.lot.nodeId) : `Section ${a.lot.sectionId}`;
 
 /** 'You', a rival's name, or 'No bids'. */
 export const leaderOf = (snap: UiSnapshot, a: AuctionView): string =>
@@ -76,7 +82,7 @@ export function AuctionPanel({ auctionId }: { auctionId: number }) {
   const bidCents = toCents(bid);
   const ceilingCents = toCents(ceiling);
   return (
-    <section class="auction" aria-label={`Auction for section ${a.lot.sectionId}`}>
+    <section class="auction" aria-label={`Auction for ${lotName(a)}`}>
       <dl class="facts">
         {facts.map(([label, value]) => (
           <div key={label}>

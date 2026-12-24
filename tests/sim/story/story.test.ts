@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AUCTION } from '../../../src/data/auctions';
+import { lotSection } from '../../../src/sim/auctions';
 import { NARRATOR_LINES } from '../../../src/data/companions/narrator';
 import { VETERAN_LINES } from '../../../src/data/companions/veteran';
 import { ownSection, sectionState } from '../../../src/sim/build/sections';
@@ -137,7 +138,7 @@ describe('story', () => {
     expect(s.story.queue).toEqual(['ch1.expansion']);
     const next = world.sections[home]!.neighbors[0]!;
     expect(applyCommand(s, { t: 'openAuction', sectionId: next })).toEqual({ ok: true });
-    const lot = s.auctions.find((a) => a.lot.sectionId === next)!;
+    const lot = s.auctions.find((a) => lotSection(a.lot) === next)!;
     applyCommand(s, { t: 'setProxy', auctionId: lot.id, ceilingCents: 20_000_000 });
     run(s, AUCTION.durationTicks - 10);
     expect(s.story.done).not.toContain('ch1.expansion');
@@ -258,7 +259,7 @@ describe('story', () => {
     });
     const next = world.sections[home]!.neighbors[0]!;
     applyCommand(s, { t: 'openAuction', sectionId: next });
-    const lot = s.auctions.find((a) => a.lot.sectionId === next)!;
+    const lot = s.auctions.find((a) => lotSection(a.lot) === next)!;
     applyCommand(s, { t: 'setProxy', auctionId: lot.id, ceilingCents: 5_000_000 });
     run(s, 60);
     expect(s.story.codex).toEqual(
@@ -276,7 +277,7 @@ describe('story', () => {
     expect(s.story.queue).toContain('ev.rivalsIntro');
     const next = world.sections[home]!.neighbors[0]!;
     applyCommand(s, { t: 'openAuction', sectionId: next });
-    const lot = s.auctions.find((a) => a.lot.sectionId === next)!;
+    const lot = s.auctions.find((a) => lotSection(a.lot) === next)!;
     applyCommand(s, { t: 'placeBid', auctionId: lot.id, amountCents: AUCTION.reserveCents });
     s.pendingEvents.push({
       t: 'auctionWon',
