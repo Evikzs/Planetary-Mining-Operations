@@ -1,6 +1,12 @@
 import { levelOutput, NEEDS_KG_PER_DAY, scaledCost, upgradeCost } from '../src/data/balance';
 import { AUCTION } from '../src/data/auctions';
-import { BUILDINGS, RECIPES, type BuildingTypeId, type RecipeId } from '../src/data/buildings';
+import {
+  BUILDINGS,
+  RECIPES,
+  type BuildingDef,
+  type BuildingTypeId,
+  type RecipeId,
+} from '../src/data/buildings';
 import { MIN_LOAN_CENTS } from '../src/data/finance';
 import { GOOD_IDS, GOODS, type GoodId } from '../src/data/goods';
 import { lotSection, minBidCents } from '../src/sim/auctions';
@@ -22,8 +28,6 @@ import type { Plot, RawGoodId } from '../src/sim/world/types';
 
 interface Plan {
   type: BuildingTypeId;
-  /** The one section it may stand in; without it, any. */
-  sectionId?: number;
   deposit?: RawGoodId;
   recipeId?: RecipeId;
 }
@@ -116,56 +120,75 @@ const hasJobs = (type: BuildingTypeId) => Object.keys(BUILDINGS[type].jobs).leng
 const freePlot = (s: GameState, sectionId: number, fits: (p: Plot) => boolean) =>
   worldOf(s).plots.find((p) => p.sectionId === sectionId && fits(p) && !plotOccupied(s, p.id));
 
+/** A command once its cost is at hand; until then buys of the goods it lacks, or a loan. */
+function pay(s: GameState, sec: SectionState, base: BuildingDef['cost'], cmd: Command): Command[] {
+  const cost = scaledCost(base, modifiersOf(s, PLAYER).build);
+  const missing = (Object.entries(cost.materials) as [GoodId, number][])
+    .map(([g, t]) => [g, t * 1000 - stock(sec, g)] as const)
+    .filter(([, kg]) => kg > 0);
+  if (missing.length) {
+    return missing
+      .filter(([g]) => !hasOrder(s, g, 'buy'))
+      .map(([g, kg]) => buy(s, g, Math.ceil(kg / 1000) * 1000, sec.id));
+  }
+  const short = cost.cents + CASH_FLOOR - cash(s);
+  return short > 0 ? borrow(s, short) : [cmd];
+}
+
+/** One more building of a type in a section, or, with no free plot, its smallest one upgraded. */
+function more(s: GameState, sec: SectionState, type: BuildingTypeId): Command[] {
+  const def = BUILDINGS[type];
+  const plot = freePlot(s, sec.id, (p) => p.kind === 'build');
+  if (plot) return pay(s, sec, def.cost, { t: 'build', plotId: plot.id, type });
+  const smallest = myBuildings(s)
+    .filter((b) => b.sectionId === sec.id && b.type === type)
+    .sort((a, b) => a.level - b.level || a.id - b.id)[0];
+  if (!smallest) return [];
+  return pay(s, sec, upgradeCost(def, smallest.level), { t: 'upgrade', buildingId: smallest.id });
+}
+
 /**
- * The next building. Homes come first when jobs want skills nobody brought, an array when a
- * staffed grid browns out; otherwise the build order, but no new jobs nobody could take.
+ * The next building. Homes come first when jobs want skills nobody brought and every bed is taken;
+ * otherwise the build order, but no new jobs nobody could take.
  */
-function nextPlan(s: GameState): Plan | undefined {
+function develop(s: GameState): Command[] {
   const mine = myBuildings(s);
-  const goingUp = (type: BuildingTypeId) =>
-    mine.some((b) => b.type === type && b.status === 'constructing');
   const labour = labourBySection(s);
   const residents = residentsBySection(s);
-  const lacking = new Map(mySections(s).map((x) => [x.id, jobsLacking(labour.get(x.id)!)]));
   let beds = mine.reduce((n, b) => n + housingCapacity(b), 0);
-  for (const id of lacking.keys()) beds -= residents.get(id) ?? 0;
-  const worst = [...lacking]
-    .filter(([id, n]) => n > 0 && freePlot(s, id, (p) => p.kind === 'build'))
-    .sort((a, b) => b[1] - a[1])[0];
-  if (worst && beds <= 0 && !goingUp('crewQuarters')) {
-    return { type: 'crewQuarters', sectionId: worst[0] };
+  let open = 0;
+  let worst: { sec: SectionState; lacking: number } | undefined;
+  for (const sec of mySections(s)) {
+    const lacking = jobsLacking(labour.get(sec.id)!);
+    beds -= residents.get(sec.id) ?? 0;
+    open += lacking;
+    if (lacking > (worst?.lacking ?? 0)) worst = { sec, lacking };
   }
-  const i = planIndex(s);
-  const plan = i < 0 ? undefined : BUILD_ORDER[i];
-  const open = [...lacking.values()].reduce((n, x) => n + x, 0);
-  if (plan && hasJobs(plan.type) && open > Math.max(0, beds)) return undefined;
-  return plan;
+  const busy = (b: Building) => b.status === 'constructing' || b.status === 'upgrading';
+  if (worst && beds <= 0 && !mine.some((b) => b.type === 'crewQuarters' && busy(b))) {
+    const cmds = more(s, worst.sec, 'crewQuarters');
+    if (cmds.length) return cmds;
+  }
+  const plan = BUILD_ORDER[planIndex(s)];
+  if (!plan || (hasJobs(plan.type) && open > Math.max(0, beds))) return [];
+  return build(s, plan);
 }
 
 function build(s: GameState, plan: Plan): Command[] {
   // Where people live first: the founding section, then the rest.
   const residents = residentsBySection(s);
-  const owned = mySections(s)
-    .filter((x) => plan.sectionId === undefined || x.id === plan.sectionId)
-    .sort((a, b) => (residents.get(b.id) ?? 0) - (residents.get(a.id) ?? 0));
+  const owned = mySections(s).sort(
+    (a, b) => (residents.get(b.id) ?? 0) - (residents.get(a.id) ?? 0),
+  );
   const fits = (p: Plot) =>
     plan.deposit ? p.deposit?.goodId === plan.deposit : p.kind === 'build';
-  const plot = owned.map((sec) => freePlot(s, sec.id, fits)).find((p) => p !== undefined);
-  if (!plot) return [];
-  const cost = scaledCost(BUILDINGS[plan.type].cost, modifiersOf(s, PLAYER).build);
-  const sec = s.sections.find((x) => x.id === plot.sectionId)!;
-  const missing = (Object.entries(cost.materials) as [GoodId, number][])
-    .map(([g, t]) => [g, t * 1000 - stock(sec, g)] as const)
-    .filter(([, kg]) => kg > 0);
-  if (!missing.length) {
-    if (cash(s) >= cost.cents + CASH_FLOOR) {
-      return [{ t: 'build', plotId: plot.id, type: plan.type, recipeId: plan.recipeId }];
-    }
-    return borrow(s, cost.cents + CASH_FLOOR - cash(s));
+  for (const sec of owned) {
+    const plot = freePlot(s, sec.id, fits);
+    if (!plot) continue;
+    const { type, recipeId } = plan;
+    return pay(s, sec, BUILDINGS[type].cost, { t: 'build', plotId: plot.id, type, recipeId });
   }
-  return missing
-    .filter(([g]) => !hasOrder(s, g, 'buy'))
-    .map(([g, kg]) => buy(s, g, Math.ceil(kg / 1000) * 1000, sec.id));
+  return [];
 }
 
 /** What a section keeps of a good it makes: two days of needs and inputs, and ore for contracts. */
@@ -324,26 +347,7 @@ function power(s: GameState): Command[] {
     if (sec.power.factor >= 1 || sec.power.supplyKw === 0) continue;
     const arrays = mine.filter((b) => b.sectionId === sec.id && b.type === 'solarArray');
     if (arrays.some((b) => b.status !== 'active' || staffing(s, b) < 1)) continue;
-    const plot = freePlot(s, sec.id, (p) => p.kind === 'build');
-    const smallest = [...arrays].sort((a, b) => a.level - b.level || a.id - b.id)[0];
-    const def = BUILDINGS.solarArray;
-    const base = plot ? def.cost : smallest && upgradeCost(def, smallest.level);
-    if (!base) continue;
-    const cost = scaledCost(base, modifiersOf(s, PLAYER).build);
-    const short = (Object.entries(cost.materials) as [GoodId, number][]).filter(
-      ([g, t]) => stock(sec, g) < t * 1000,
-    );
-    if (short.length) {
-      return short
-        .filter(([g]) => !hasOrder(s, g, 'buy'))
-        .map(([g, t]) => buy(s, g, Math.ceil(t) * 1000, sec.id));
-    }
-    if (cash(s) < cost.cents + CASH_FLOOR) return borrow(s, cost.cents + CASH_FLOOR - cash(s));
-    return [
-      plot
-        ? { t: 'build', plotId: plot.id, type: 'solarArray' }
-        : { t: 'upgrade', buildingId: smallest!.id },
-    ];
+    return more(s, sec, 'solarArray');
   }
   return [];
 }
@@ -357,10 +361,9 @@ function powerFirst(s: GameState): Command[] {
 
 /** One hour's decisions: build, power priority, contracts, trade, land. */
 export function botDecide(s: GameState): Command[] {
-  const plan = nextPlan(s);
   return [
     ...power(s),
-    ...(plan ? build(s, plan) : []),
+    ...develop(s),
     ...powerFirst(s),
     ...contracts(s),
     ...trade(s),
