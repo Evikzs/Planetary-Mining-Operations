@@ -32,6 +32,7 @@ import {
   pending,
   plotFor,
   POLICY,
+  produces,
   RESERVE_DAYS,
   spareCrew,
   tonnes,
@@ -375,7 +376,8 @@ function bestFreeSection(v: RivalView, open: Auction[]): number | null {
 
 /**
  * One proxy a decision, on the open lot worth most over its minimum bid, its ceiling within the
- * cash its other proxies leave; and a lot of its own once its deposits are all built on.
+ * cash its other proxies leave; and a lot of its own once its deposits are all built on. Land comes
+ * one section at a time: the next waits until something digs or refines on the last.
  */
 const auctions: OptionSource = (v) => {
   const { state, company } = v;
@@ -384,8 +386,12 @@ const auctions: OptionSource = (v) => {
   // Land is paid from cash, keeping 3 days of wages: the credit line is for shortfalls.
   let room = Math.min(v.headroom, v.cash - RESERVE_DAYS * v.wagesPerDay);
   for (const a of open) room -= a.proxies.find((p) => p.companyId === co)?.ceilingCents ?? 0;
+  const landPending =
+    v.sections.some((s) => !v.buildings.some((b) => b.sectionId === s.id && produces(b))) ||
+    open.some((a) => a.lot.kind === 'section' && a.proxies.some((p) => p.companyId === co));
   let best: Option | undefined;
   for (const a of open) {
+    if (a.lot.kind === 'section' && landPending) continue;
     if (a.proxies.some((p) => p.companyId === co) || leadingBid(a)?.companyId === co) continue;
     const value = lotValueCents(v, a);
     const min = minBidCents(state, a, co);

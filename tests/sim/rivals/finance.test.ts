@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { AUCTION } from '../../../src/data/auctions';
 import { ARCHETYPES } from '../../../src/data/companies';
 import { lotSection, openLot } from '../../../src/sim/auctions';
+import { addBuilding, ownSection } from '../../../src/sim/build/sections';
 import type { Command } from '../../../src/sim/commands';
-import { cashAccount, PLAYER, type CompanyId } from '../../../src/sim/companies';
+import { cashAccount, companyOf, PLAYER, type CompanyId } from '../../../src/sim/companies';
 import { applyCommand, createGame, step, SYSTEMS } from '../../../src/sim/engine';
-import { cashOut } from '../../../src/sim/finance/books';
+import { cashIn, cashOut } from '../../../src/sim/finance/books';
 import { listingOf } from '../../../src/sim/finance/shares';
 import { balanceSheet, closeMonth } from '../../../src/sim/finance/statements';
 import { balance } from '../../../src/sim/ledger';
@@ -88,12 +89,35 @@ describe('rival AI: finance and auctions', () => {
     const s = founded();
     const sid = neighbourOf(s, 1);
     const a = openLot(s, { kind: 'section', sectionId: sid }, null, AUCTION.reserveCents, []);
-    hours(s, 1);
+    hours(s, 2);
     expect(a.proxies.some((p) => p.companyId !== PLAYER)).toBe(true);
     hours(s, 5);
     expect(a.status).toBe('won');
     expect(a.winner).not.toBe(PLAYER);
     expect(s.sections.find((x) => x.id === sid)!.owner).toBe(a.winner);
+  });
+
+  it('a rival works the land it has before it buys more, one lot at a time', () => {
+    const s = founded();
+    const lot = () =>
+      openLot(s, { kind: 'section', sectionId: neighbourOf(s, 1) }, null, AUCTION.reserveCents, []);
+    const bids = () => recording(s, 1).filter((e) => e.actor === 1 && e.cmd.t === 'setProxy');
+    // Something that digs or refines, even while it is built, puts land to use.
+    const plot = (sectionId: number, kind: 'deposit' | 'build') =>
+      worldOf(s).plots.find((p) => p.sectionId === sectionId && p.kind === kind)!;
+    addBuilding(s, plot(companyOf(s, 1)!.charterSectionId, 'deposit'), 'mine', 'constructing');
+    // Cash for more than one.
+    cashIn(s, 1, 500_000_000, { to: 'revenue', line: 'other' }, 'operating');
+    const bare = neighbourOf(s, 1);
+    ownSection(s, bare, 1);
+    lot();
+    expect(bids()).toEqual([]);
+    addBuilding(s, plot(bare, 'build'), 'smelter', 'constructing', 'steel');
+    s.auctions = [];
+    lot();
+    lot();
+    expect(bids()).toHaveLength(1);
+    expect(bids()).toEqual([]);
   });
 
   it('a player proxy at the reserve loses a valuable lot to a rival', () => {

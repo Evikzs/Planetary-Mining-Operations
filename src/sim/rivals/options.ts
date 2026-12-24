@@ -165,6 +165,10 @@ export function plotFor(
 export const building = (v: RivalView, type: BuildingTypeId) =>
   v.buildings.some((b) => b.type === type && b.status === 'constructing');
 
+/** It digs or refines, or will once it is built. */
+export const produces = (b: Building): boolean =>
+  BUILDINGS[b.type].extractTph > 0 || b.recipeId !== null;
+
 export const crewOf = (type: BuildingTypeId) =>
   Object.values(BUILDINGS[type].jobs).reduce((n, x) => n + 3 * x, 0);
 

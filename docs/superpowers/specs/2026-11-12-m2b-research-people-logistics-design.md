@@ -319,3 +319,4 @@ The first task of the plan clears the ten minors the M2a final review deferred:
 Numbers the balance bot moved away from this design or from M2a, with the reason.
 
 - Colonists per completed contract: 4–12 → 3–9 (`COLONY.growthPerContract`). Rivals that staff their arrays and their homes finish more contracts, so the colony and its prices grew faster, and the player ended a 60-day run above five times the founding value.
+- Rivals' land: any number of sections at once → one at a time. A rival bids for bare land only when something digs or refines on every section it holds, and it bids for one lot at a time. On seed 42 the cautious miner had bought 48 of the 60 sections by day 50 and worked two of them; with the rule each rival holds 3–8 sections and works nearly all of them.

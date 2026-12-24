@@ -16,7 +16,14 @@ import { licenceTerms } from '../research/patents';
 import { nodeStatus, researchCost } from '../research/research';
 import { patentOn } from '../research/state';
 import type { Building } from '../state';
-import { buildOrBuy, plotFor, POLICY, type OptionSource, type RivalView } from './options';
+import {
+  buildOrBuy,
+  plotFor,
+  POLICY,
+  produces,
+  type OptionSource,
+  type RivalView,
+} from './options';
 import { goodValueCents, hourlyFlowCents } from './valuation';
 
 /** A lab goes ahead of any other build once a rival is due one. */
@@ -28,8 +35,7 @@ const PATENT_MONTHS = 12;
 
 const LABS: BuildingTypeId[] = ['researchLab', 'patentLab'];
 
-const makes = (b: Building) =>
-  b.status !== 'constructing' && (BUILDINGS[b.type].extractTph > 0 || b.recipeId !== null);
+const makes = (b: Building) => b.status !== 'constructing' && produces(b);
 
 /** A research lab for every two sections that extract or refine and, after F1, a patent lab. */
 export const labs: OptionSource = (v) => {
