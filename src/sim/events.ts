@@ -23,6 +23,7 @@ export type SimEvent =
   | Of<{ t: 'brownout'; sectionId: number; factor: number }>
   | Of<{ t: 'beltJammed'; beltId: number }>
   | Of<{ t: 'shortage'; sectionId: number; need: 'air' | 'water' | 'food'; daysLeft: number }>
+  | Of<{ t: 'careShort'; sectionId: number; need: 'medical' | 'recreation' }>
   | Of<{ t: 'arrivals'; sectionId: number; count: number }>
   | Of<{ t: 'emigration'; count: number }>
   | Of<{ t: 'strike'; buildingId: number }>

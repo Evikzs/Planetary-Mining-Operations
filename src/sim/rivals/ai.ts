@@ -41,6 +41,7 @@ import {
   type OptionSource,
   type RivalView,
 } from './options';
+import { care } from './people';
 import { labs, licences, patentValueCents, researchPick } from './research';
 import { EXTRACTORS, goodValueCents, hourlyMarginCents, sectionValueCents } from './valuation';
 
@@ -554,6 +555,7 @@ export const OPTION_SOURCES: OptionSource[] = [
   power,
   powerFirst,
   housing,
+  care,
   builds,
   recipeInputs,
   sellSurplus,

@@ -24,6 +24,7 @@ export const NARRATOR_LINES: Record<BeatId, string[]> = {
   'ev.shortageAir': ['Oxygen will run out in under 3 days in one section.'],
   'ev.shortageWater': ['Water will run out in under 3 days in one section.'],
   'ev.shortageFood': ['Food will run out in under 3 days in one section.'],
+  'ev.careShort': ['A section with more than 60 people lacks a clinic or a recreation centre.'],
   'ev.strike': ['Workers at one site are on strike.'],
   'ev.emigration': ['Unhappy workers have left the company.'],
   'ev.contractFailed': ['A contract deadline passed. Reputation fell.'],

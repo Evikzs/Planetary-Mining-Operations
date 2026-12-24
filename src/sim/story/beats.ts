@@ -15,6 +15,7 @@ export type BeatId =
   | 'ev.shortageAir'
   | 'ev.shortageWater'
   | 'ev.shortageFood'
+  | 'ev.careShort'
   | 'ev.strike'
   | 'ev.emigration'
   | 'ev.contractFailed'
@@ -81,6 +82,7 @@ export const BEATS: Record<BeatId, BeatDef> = {
   'ev.shortageAir': alert,
   'ev.shortageWater': alert,
   'ev.shortageFood': alert,
+  'ev.careShort': alert,
   'ev.strike': alert,
   'ev.emigration': alert,
   'ev.contractFailed': alert,

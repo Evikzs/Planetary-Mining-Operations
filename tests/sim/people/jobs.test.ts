@@ -13,6 +13,7 @@ import { applyCommand, createGame, step } from '../../../src/sim/engine';
 import { seatCurrentShift } from '../../../src/sim/people/commute';
 import {
   autoAssign,
+  forgetCrews,
   slotsPerShift,
   staffing,
   workforceProductivity,
@@ -227,6 +228,25 @@ describe('jobs', () => {
       9,
     );
     expect(workforceProductivity(s, ofType(s, 'crewQuarters'))).toBe(1);
+  });
+
+  it('a crew of level 3 works 20% faster; a mixed crew by its mean', () => {
+    const s = founded();
+    const mine = complete(s, deposit('ilmenite').id, 'mine');
+    autoAssign(s);
+    seatCurrentShift(s);
+    const p = s.people;
+    const here = indices(s).filter((i) => p.job[i] === mine.id && p.present[i] === 1);
+    const before = workforceProductivity(s, mine);
+    const levels = (of: (k: number) => number) => {
+      here.forEach((i, k) => (p.level[i] = of(k)));
+      forgetCrews(s);
+      return workforceProductivity(s, mine) / before;
+    };
+    expect(levels(() => 3)).toBeCloseTo(1.2, 9);
+    expect(levels(() => 5)).toBeCloseTo(1.4, 9);
+    expect(here.length).toBeGreaterThan(1);
+    expect(levels((k) => (k === 0 ? 5 : 1))).toBeCloseTo(1 + 0.4 / here.length, 9);
   });
 
   it('commuteProductivity: 30 min → 0.95, 80 min → 0.7', () => {

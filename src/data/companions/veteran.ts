@@ -79,6 +79,10 @@ export const VETERAN_LINES: Record<BeatId, string[]> = {
     'Food stores are down to the last few days.',
     'Hungry crews turn into angry crews. Buy produce now, then think about a hydroponics farm.',
   ],
+  'ev.careShort': [
+    'One of our sections has outgrown its comforts, boss. Past sixty heads, folk want a medic close by and somewhere to stretch their legs.',
+    'A clinic and a recreation centre fix that. Nobody dies waiting. They just get a little slower and a little sourer every shift.',
+  ],
   'ev.strike': [
     'They have walked out at one of our sites. Morale sat under the line for six hours straight.',
     'Fix what is wrong: air, water, food, power, pay or the ride to work. They come back when they feel it.',

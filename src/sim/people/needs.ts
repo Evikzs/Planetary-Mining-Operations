@@ -1,7 +1,9 @@
 import { NEEDS_KG_PER_DAY } from '../../data/balance';
 import type { GoodId } from '../../data/goods';
+import { minuteOfDay, TICKS_PER_HOUR } from '../clock';
 import type { System } from '../engine';
 import { take } from '../inventory';
+import { CARE_NEEDS, careMet, careServed, type Care } from './care';
 import { residentsBySection } from './housing';
 import { releaseGoods } from '../finance/books';
 import { modifiersOf } from '../research/modifiers';
@@ -14,14 +16,11 @@ export const NEEDS: { need: Need; good: GoodId; kgPerDay: number }[] = [
   { need: 'food', good: 'hydroponicProduce', kgPerDay: NEEDS_KG_PER_DAY.hydroponicProduce },
 ];
 
-export interface NeedsMet {
+export interface NeedsMet extends Care {
   air: number;
   water: number;
   food: number;
   power: number;
-  /** Share of the residents a clinic serves, and a recreation centre. */
-  medical: number;
-  recreation: number;
 }
 
 export const ALL_MET: NeedsMet = {
@@ -33,13 +32,29 @@ export const ALL_MET: NeedsMet = {
   recreation: 1,
 };
 
+/** When the day's word on missing care goes out. */
+const CARE_MINUTE = 8 * TICKS_PER_HOUR;
+
 export const needsSystem: System = {
   id: 'needs',
   step(state, ctx) {
     const residents = residentsBySection(state);
+    const served = careServed(state);
+    // Coarse steps end on the hour, so none passes it by.
+    const wordDue = minuteOfDay(state.tick) === CARE_MINUTE;
     for (const section of state.sections) {
       const r = residents.get(section.id) ?? 0;
-      const met: NeedsMet = { ...ALL_MET, power: section.power.factor };
+      const care = careMet(state, section.id, r, served);
+      const met: NeedsMet = { ...ALL_MET, power: section.power.factor, ...care };
+      for (const need of CARE_NEEDS) {
+        if (!wordDue || care[need] >= 1) continue;
+        ctx.events.push({
+          t: 'careShort',
+          sectionId: section.id,
+          need,
+          companyId: section.owner,
+        });
+      }
       const { needs } = modifiersOf(state, section.owner);
       for (const { need, good, kgPerDay } of NEEDS) {
         if (r === 0) continue;

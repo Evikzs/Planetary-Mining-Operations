@@ -1,4 +1,5 @@
 import { BUILDINGS, type BuildingTypeId } from '../../data/buildings';
+import { TICKS_PER_DAY } from '../clock';
 import { fail, OK, type CommandResult } from '../commands';
 import type { System } from '../engine';
 import type { SimEvent } from '../events';
@@ -19,7 +20,7 @@ export interface StoryState {
   /** Unlocked Codex entries, in the order they opened. */
   codex: string[];
   cameraTaught: { panned: boolean; zoomed: boolean };
-  /** When each event beat last fired, for its 6-hour rest. */
+  /** When each event beat last fired, for its rest. */
   lastAt: Partial<Record<BeatId, number>>;
 }
 
@@ -86,9 +87,9 @@ function begin(state: GameState, beat: BeatId, first = false): void {
   else story.queue.push(beat);
 }
 
-function fireEventBeat(state: GameState, beat: BeatId): void {
+function fireEventBeat(state: GameState, beat: BeatId, rest = EVENT_REST_MINUTES): void {
   const last = state.story.lastAt[beat];
-  if (last !== undefined && state.tick - last < EVENT_REST_MINUTES) return;
+  if (last !== undefined && state.tick - last < rest) return;
   state.story.lastAt[beat] = state.tick;
   begin(state, beat);
 }
@@ -103,6 +104,9 @@ function onEvent(state: GameState, e: SimEvent): void {
     case 'shortage':
       if (seen.includes('ch1.lifeSupport')) fireEventBeat(state, SHORTAGE_BEATS[e.need]);
       else begin(state, 'ch1.lifeSupport');
+      break;
+    case 'careShort':
+      fireEventBeat(state, 'ev.careShort', TICKS_PER_DAY);
       break;
     case 'strike':
       fireEventBeat(state, 'ev.strike');

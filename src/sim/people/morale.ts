@@ -1,5 +1,5 @@
 import { BUILDINGS } from '../../data/buildings';
-import { MORALE, WAGE_LEVEL, type WageLevel } from '../../data/balance';
+import { CARE, MORALE, WAGE_LEVEL, type WageLevel } from '../../data/balance';
 import type { System } from '../engine';
 import { ALL_MET, type NeedsMet } from './needs';
 import { SKILL_OF } from './store';
@@ -14,7 +14,9 @@ function homePart(quality: number, m: NeedsMet): number {
     MORALE.air * m.air +
     MORALE.water * m.water +
     MORALE.food * m.food +
-    MORALE.power * m.power
+    MORALE.power * m.power -
+    CARE.medical.morale * (1 - m.medical) -
+    CARE.recreation.morale * (1 - m.recreation)
   );
 }
 

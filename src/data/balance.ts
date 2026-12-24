@@ -113,6 +113,9 @@ export const CARE = {
   recreation: { building: 'recreationCentre', serves: 160, morale: 6 },
 } as const;
 
+/** Extra productivity for each skill level above the first. */
+export const LEVEL_PRODUCTIVITY = 0.1;
+
 export const TRAINING = {
   seats: 6,
   maxLevel: 5,

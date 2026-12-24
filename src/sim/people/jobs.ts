@@ -1,5 +1,6 @@
 import {
   commuteProductivity,
+  LEVEL_PRODUCTIVITY,
   levelJobs,
   moraleProductivity,
   STOP_DWELL_MINUTES,
@@ -61,6 +62,7 @@ interface Crew {
   bySkill: Record<Skill, number>;
   moraleSum: number;
   commuteSum: number;
+  levelSum: number;
   n: number;
 }
 
@@ -84,6 +86,7 @@ function crews(state: GameState): Map<number, Crew> {
         bySkill: perSkill(() => 0),
         moraleSum: 0,
         commuteSum: 0,
+        levelSum: 0,
         n: 0,
       };
       byBuilding.set(job, crew);
@@ -91,6 +94,7 @@ function crews(state: GameState): Map<number, Crew> {
     crew.bySkill[SKILL_OF[p.skill[i]!]!]++;
     crew.moraleSum += p.morale[i]!;
     crew.commuteSum += p.commuteMin[i]!;
+    crew.levelSum += p.level[i]!;
     crew.n++;
   }
   crewCache.set(state, { tick: state.tick, crews: byBuilding });
@@ -115,12 +119,14 @@ export function staffing(state: GameState, building: Building): number {
   return need === 0 ? 1 : have / need;
 }
 
-/** Morale × commute productivity of the crew at work. */
+/** Morale × commute × skill-level productivity of the crew at work, each by its mean. */
 export function workforceProductivity(state: GameState, building: Building): number {
   const crew = crews(state).get(building.id);
   if (!crew) return 1;
   return (
-    moraleProductivity(crew.moraleSum / crew.n) * commuteProductivity(crew.commuteSum / crew.n)
+    moraleProductivity(crew.moraleSum / crew.n) *
+    commuteProductivity(crew.commuteSum / crew.n) *
+    (1 + LEVEL_PRODUCTIVITY * (crew.levelSum / crew.n - 1))
   );
 }
 
