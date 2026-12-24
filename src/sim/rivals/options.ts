@@ -6,7 +6,7 @@ import type { Command } from '../commands';
 import { cashAccount, type CompanyState } from '../companies';
 import { balance } from '../ledger';
 import { housingCapacity } from '../people/housing';
-import { slotsPerShift } from '../people/jobs';
+import { jobsLacking, labourBySection, slotsPerShift } from '../people/jobs';
 import { hourlyWageCents } from '../people/payroll';
 import { SKILL_OF } from '../people/store';
 import { modifiersOf } from '../research/modifiers';
@@ -36,6 +36,8 @@ export interface RivalView {
   freePlots: Plot[];
   cash: number;
   wagesPerDay: number;
+  /** Jobs in each section that nobody living there has the skill for, beyond its free beds. */
+  short: Map<number, number>;
   /** Cash and unused credit less a day of wages: the most it may bid or borrow. */
   headroom: number;
   residents: Map<number, number>;
@@ -79,10 +81,15 @@ export function view(state: GameState, company: CompanyState): RivalView {
     residents.set(sid, (residents.get(sid) ?? 0) + 1);
     wagesPerHour += hourlyWageCents(SKILL_OF[p.skill[i]!]!, company.wageLevel);
   }
+  const labour = labourBySection(state);
+  const short = new Map(
+    sections.map(({ id }) => [id, jobsLacking(labour.get(id)!) + (residents.get(id) ?? 0)]),
+  );
   let beds = 0;
   let slots = 0;
   for (const b of buildings) {
     beds += housingCapacity(b);
+    short.set(b.sectionId, short.get(b.sectionId)! - housingCapacity(b));
     if (b.status === 'constructing') continue;
     for (const n of Object.values(slotsPerShift(b))) slots += 3 * n;
   }
@@ -93,6 +100,7 @@ export function view(state: GameState, company: CompanyState): RivalView {
     sections,
     buildings,
     freePlots,
+    short,
     cash: balance(state.ledger, cashAccount(company.id)),
     wagesPerDay: wagesPerHour * 24,
     headroom: headroomCents(state, company.id, wagesPerHour),

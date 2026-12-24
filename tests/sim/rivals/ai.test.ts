@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ownSection, sectionState } from '../../../src/sim/build/sections';
 import type { Command } from '../../../src/sim/commands';
 import { cashAccount, PLAYER, type CompanyId } from '../../../src/sim/companies';
 import type { Contract } from '../../../src/sim/contracts/contracts';
@@ -10,8 +11,10 @@ import { balance } from '../../../src/sim/ledger';
 import { payrollCentsPerHour } from '../../../src/sim/people/payroll';
 import { hashState } from '../../../src/sim/hash';
 import { checkInvariants } from '../../../src/sim/invariants';
-import { createRivalsSystem, decisionMinute } from '../../../src/sim/rivals/ai';
+import { createRivalsSystem, decide, decisionMinute } from '../../../src/sim/rivals/ai';
 import type { GameState } from '../../../src/sim/state';
+import { worldOf } from '../../../src/sim/world/luna';
+import { place } from '../../helpers/game';
 
 function founded(): GameState {
   const s = createGame(42);
@@ -125,6 +128,43 @@ describe('rival AI: operations', () => {
       (e) => e.t === 'trade' && e.side === 'sell' && e.companyId !== PLAYER,
     );
     expect(sold).toBe(true);
+  });
+
+  it('a rival gives its solar arrays first call on technicians', () => {
+    const s = founded();
+    hours(s, 12);
+    const arrays = buildingsOf(s, 1).filter((b) => b.type === 'solarArray');
+    expect(arrays.length).toBeGreaterThan(0);
+    expect(arrays.map((b) => b.priority)).toEqual(arrays.map(() => 'high'));
+  });
+
+  it('a rival builds quarters where jobs lack people, not where hands are idle', () => {
+    const s = founded();
+    const home = sectionOf(s, 1);
+    const world = worldOf(s);
+    const owned = new Set(s.sections.map((x) => x.id));
+    const next = world.sections.find((x) => !owned.has(x.id))!.id;
+    ownSection(s, next, 1);
+    // Beds and hands to spare at home; a laboratory next door where nobody lives.
+    place(s, 'crewQuarters', { sectionId: home });
+    place(s, 'researchLab', { sectionId: next });
+    for (const id of [home, next]) {
+      Object.assign(sectionState(s, id)!.depot, { prefabStructures: 200_000, machinery: 50_000 });
+    }
+    openBooks(s, 1);
+    const sent: Command[] = [];
+    const rival = s.companies.find((c) => c.id === 1)!;
+    // The first decisions go to the priority of its arrays.
+    for (let i = 0; i < 3; i++) {
+      decide(s, rival, (state, cmd, actor) => {
+        sent.push(cmd);
+        return applyCommand(state, cmd, actor);
+      });
+    }
+    const homes = sent.flatMap((c) =>
+      c.t === 'build' && c.type === 'crewQuarters' ? [world.plots[c.plotId]!.sectionId] : [],
+    );
+    expect(homes).toEqual([next]);
   });
 
   it('a rival sells steel it has no use for, though an arcology is built from it', () => {

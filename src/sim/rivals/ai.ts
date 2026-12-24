@@ -66,6 +66,9 @@ const MATERIALS = new Set<GoodId>(
     .flatMap((b) => Object.keys(b.cost.materials) as GoodId[]),
 );
 
+/** The crew of the smallest building that earns. */
+const SMALL_CREW = Math.min(...[...PRODUCERS, ...EXTRACTORS].map(crewOf));
+
 /** Raw ore a depot keeps for delivery contracts, as the M1 bot does. */
 const ORE_RESERVE_KG = 150_000;
 /** Air, water and food for three days, before anything else. */
@@ -247,14 +250,27 @@ const power: OptionSource = (v) => {
   });
 };
 
-/** More open jobs than idle hands and free beds can fill: crew quarters where most people live. */
+/** Arrays take technicians ahead of every other building: a dark section makes nothing. */
+const powerFirst: OptionSource = (v) =>
+  v.buildings
+    .filter((b) => b.type === 'solarArray' && b.priority !== 'high')
+    .map((b) => ({
+      cmd: { t: 'setPriority', buildingId: b.id, priority: 'high' },
+      utility: POLICY,
+      why: `power first ${b.id}`,
+    }));
+
+/**
+ * Crew quarters in the section whose jobs lack people most. With nobody left for one more
+ * building they go up all the same: beds bring the crew it will need.
+ */
 const housing: OptionSource = (v) => {
-  if (v.open - v.idle <= Math.max(0, v.freeBeds) || building(v, 'crewQuarters')) return [];
-  const sec = [...v.sections].sort(
-    (a, b) => (v.residents.get(b.id) ?? 0) - (v.residents.get(a.id) ?? 0) || a.id - b.id,
-  )[0];
-  const plot = sec && (plotFor(v, sec.id, 'build') ?? plotFor(v, null, 'build'));
-  const o = plot && buildOrBuy(v, plot, 'crewQuarters', null, HOUSING, 'housing');
+  if (building(v, 'crewQuarters')) return [];
+  const sec = v.sections
+    .filter((s) => plotFor(v, s.id, 'build'))
+    .sort((a, b) => v.short.get(b.id)! - v.short.get(a.id)! || a.id - b.id)[0];
+  if (!sec || (v.short.get(sec.id)! <= 0 && spareCrew(v) >= SMALL_CREW)) return [];
+  const o = buildOrBuy(v, plotFor(v, sec.id, 'build')!, 'crewQuarters', null, HOUSING, 'housing');
   return o ? [o] : [];
 };
 
@@ -532,6 +548,7 @@ export const OPTION_SOURCES: OptionSource[] = [
   wages,
   contracts,
   power,
+  powerFirst,
   housing,
   builds,
   recipeInputs,
