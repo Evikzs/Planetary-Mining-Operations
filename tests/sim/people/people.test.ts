@@ -4,7 +4,7 @@ import { applyCommand, createGame, step } from '../../../src/sim/engine';
 import type { SimEvent } from '../../../src/sim/events';
 import { checkInvariants } from '../../../src/sim/invariants';
 import { balance, transfer } from '../../../src/sim/ledger';
-import { addBuilding, sectionState } from '../../../src/sim/build/sections';
+import { addBuilding, ownSection, sectionState } from '../../../src/sim/build/sections';
 import { arrivalSkill } from '../../../src/sim/people/migration';
 import { targetMorale } from '../../../src/sim/people/morale';
 import { ALL_MET } from '../../../src/sim/people/needs';
@@ -15,6 +15,7 @@ import {
   indexOfId,
   removeWorkerAt,
   SKILL_CODE,
+  SKILL_OF,
   workerName,
 } from '../../../src/sim/people/store';
 import type { GameState } from '../../../src/sim/state';
@@ -171,7 +172,7 @@ describe('migration', () => {
     addBuilding(s, plot, 'warehouse', 'active').jobs = { scientist: 1, pilot: 1 };
     const came: string[] = [];
     for (let k = 0; k < 40; k++) {
-      const skill = arrivalSkill(s);
+      const skill = arrivalSkill(s, home);
       came.push(skill);
       addWorker(s.people, {
         first: 0,
@@ -184,6 +185,31 @@ describe('migration', () => {
     // Nobody holds either skill yet; at the same open share the earlier one comes first.
     expect(came.slice(0, 6).join()).toBe('scientist,pilot,scientist,pilot,scientist,pilot');
     expect(came).not.toContain('crew');
+  });
+
+  it('arrivals take the skills their own section lacks, not those of another', () => {
+    const s = founded();
+    const world = worldOf(s);
+    const other = world.sections.find((x) => x.id !== home)!.id;
+    ownSection(s, other, 0);
+    const plotIn = (sectionId: number) =>
+      world.plots.find(
+        (x) =>
+          x.sectionId === sectionId &&
+          x.kind === 'build' &&
+          !s.buildings.some((b) => b.plotId === x.id),
+      )!;
+    // Both sections want a scientist; the one next door has no beds yet.
+    addBuilding(s, plotIn(home), 'patentLab', 'active').jobs = { scientist: 1 };
+    addBuilding(s, plotIn(other), 'researchLab', 'active');
+    addBuilding(s, plotIn(other), 'warehouse', 'active').jobs = { pilot: 9 };
+    addBuilding(s, plotIn(home), 'crewQuarters', 'active');
+    const before = s.people.count;
+    for (let h = 0; h < 200 && s.people.count < before + 6; h++) run(s, 60);
+    const came = Array.from(s.people.skill.subarray(before, s.people.count), (k) => SKILL_OF[k]!);
+    expect(came.length).toBeGreaterThanOrEqual(6);
+    expect(came.slice(0, 3)).toEqual(['scientist', 'scientist', 'scientist']);
+    expect(came).not.toContain('pilot');
   });
 
   it('arrivals only with free housing and morale ≥ 50', () => {

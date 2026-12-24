@@ -68,7 +68,7 @@ export function makeDemoState(seed: number): GameState {
   const byHome = residentsByHome(s);
   for (const b of s.buildings) {
     for (let free = housingCapacity(b) - (byHome.get(b.id) ?? 0); free > 0; free--) {
-      newcomer(s, rng, SKILL_CODE[arrivalSkill(s)], b.id);
+      newcomer(s, rng, SKILL_CODE[arrivalSkill(s, home)], b.id);
     }
   }
   s.jobsDirty = true;

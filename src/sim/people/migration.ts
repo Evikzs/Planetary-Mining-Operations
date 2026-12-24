@@ -1,40 +1,20 @@
-import { perSkill, SKILLS, type Skill } from '../../data/buildings';
+import { SKILLS, type Skill } from '../../data/buildings';
 import { migrationPerDay, MORALE } from '../../data/balance';
 import type { StepContext, System } from '../engine';
 import type { GameState } from '../state';
 import { housingCapacity, residentsByHome } from './housing';
-import { slotsPerShift } from './jobs';
+import { labourBySection, type Labour } from './jobs';
 import { addWorker, removeWorkerAt, SKILL_CODE } from './store';
 import { ownersByBuilding, PLAYER, type CompanyId } from '../companies';
 
 const isHour = (state: GameState) => state.tick % 60 === 0;
 
-type SkillCounts = { slots: Record<Skill, number>; filled: Record<Skill, number> };
-
-/** Job slots over all three shifts at one company, contract sites' included, and its workers. */
-function skillCounts(state: GameState, co: CompanyId): SkillCounts {
-  const owners = ownersByBuilding(state);
-  const slots = perSkill(() => 0);
-  for (const b of state.buildings) {
-    if (owners.get(b.id) !== co) continue;
-    for (const [skill, n] of Object.entries(slotsPerShift(b)) as [Skill, number][]) {
-      slots[skill] += n * 3;
-    }
-  }
-  const filled = perSkill(() => 0);
-  const p = state.people;
-  for (let i = 0; i < p.count; i++) {
-    if (owners.get(p.home[i]!) === co) filled[SKILLS[p.skill[i]!]!]++;
-  }
-  return { slots, filled };
-}
-
 /** The least filled skill; ties go to the first in SKILLS. */
-function neediest({ slots, filled }: SkillCounts): Skill {
+function neediest({ jobs, people }: Labour): Skill {
   let best: Skill = 'miner';
   let bestRatio = -Infinity;
   for (const skill of SKILLS) {
-    const ratio = slots[skill] === 0 ? -1 : (slots[skill] - filled[skill]) / slots[skill];
+    const ratio = jobs[skill] === 0 ? -1 : (jobs[skill] - people[skill]) / jobs[skill];
     if (ratio > bestRatio) {
       bestRatio = ratio;
       best = skill;
@@ -43,12 +23,9 @@ function neediest({ slots, filled }: SkillCounts): Skill {
   return best;
 }
 
-/**
- * The skill whose job slots at one company, contract sites' included, are least filled; ties go to
- * the first in SKILLS.
- */
-export const arrivalSkill = (state: GameState, co: CompanyId = PLAYER): Skill =>
-  neediest(skillCounts(state, co));
+/** The skill whose job slots in a section are least filled by the people who live there. */
+export const arrivalSkill = (state: GameState, sectionId: number): Skill =>
+  neediest(labourBySection(state).get(sectionId)!);
 
 function emigrate(state: GameState, ctx: StepContext): void {
   const p = state.people;
@@ -84,8 +61,8 @@ function arrive(state: GameState, ctx: StepContext): void {
     m.n++;
     morale.set(sid, m);
   }
-  // Each company's skill counts, kept up to date as arrivals take their skills.
-  const counts = new Map<CompanyId, SkillCounts>();
+  // Read once somebody comes, and kept up to date as arrivals take their skills.
+  let labour: Map<number, Labour> | undefined;
   for (const section of state.sections) {
     const homes = state.buildings.filter(
       (b) => b.sectionId === section.id && housingCapacity(b) > 0,
@@ -99,10 +76,9 @@ function arrive(state: GameState, ctx: StepContext): void {
     while (arrivals-- > 0 && free-- > 0) {
       const home = homes.find((b) => housingCapacity(b) > (byHome.get(b.id) ?? 0))!;
       byHome.set(home.id, (byHome.get(home.id) ?? 0) + 1);
-      let c = counts.get(section.owner);
-      if (!c) counts.set(section.owner, (c = skillCounts(state, section.owner)));
-      const skill = neediest(c);
-      c.filled[skill]++;
+      const here = (labour ??= labourBySection(state)).get(section.id)!;
+      const skill = neediest(here);
+      here.people[skill]++;
       addWorker(p, {
         first: ctx.rng.int(0, 159),
         last: ctx.rng.int(0, 159),

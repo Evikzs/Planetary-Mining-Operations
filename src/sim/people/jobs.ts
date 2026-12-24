@@ -24,6 +24,39 @@ export function slotsPerShift(b: Building): Partial<Record<Skill, number>> {
   return slots;
 }
 
+/** Job slots over all three shifts, contract sites' included, and residents, by skill. */
+export interface Labour {
+  jobs: Record<Skill, number>;
+  people: Record<Skill, number>;
+}
+
+/** The labour of every section: people work only in the section they live in. */
+export function labourBySection(state: GameState): Map<number, Labour> {
+  const bySection = new Map<number, Labour>();
+  for (const s of state.sections) {
+    bySection.set(s.id, { jobs: perSkill(() => 0), people: perSkill(() => 0) });
+  }
+  const sectionOf = new Map<number, number>();
+  for (const b of state.buildings) {
+    sectionOf.set(b.id, b.sectionId);
+    const jobs = bySection.get(b.sectionId)?.jobs;
+    if (!jobs) continue;
+    for (const [skill, n] of Object.entries(slotsPerShift(b)) as [Skill, number][]) {
+      jobs[skill] += 3 * n;
+    }
+  }
+  const p = state.people;
+  for (let i = 0; i < p.count; i++) {
+    const people = bySection.get(sectionOf.get(p.home[i]!) ?? -1)?.people;
+    if (people) people[SKILL_OF[p.skill[i]!]!]++;
+  }
+  return bySection;
+}
+
+/** Jobs that nobody who lives there has the skill for. */
+export const jobsLacking = ({ jobs, people }: Labour): number =>
+  SKILLS.reduce((n, skill) => n + Math.max(0, jobs[skill] - people[skill]), 0);
+
 interface Crew {
   bySkill: Record<Skill, number>;
   moraleSum: number;

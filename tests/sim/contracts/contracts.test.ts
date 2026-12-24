@@ -262,7 +262,7 @@ describe('contracts', () => {
     });
     expect(accept(s, c)).toEqual({ ok: true });
     // No building needs an engineer, but the site needs 2 on each shift.
-    expect(arrivalSkill(s)).toBe('engineer');
+    expect(arrivalSkill(s, home)).toBe('engineer');
   });
 
   it('offers expire after 48 hours; accept beyond the limit → CONTRACT_LIMIT', () => {

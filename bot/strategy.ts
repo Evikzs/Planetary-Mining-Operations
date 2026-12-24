@@ -13,15 +13,17 @@ import { assets, liabilities } from '../src/sim/finance/books';
 import { loansOf } from '../src/sim/finance/credit';
 import { balance } from '../src/sim/ledger';
 import { housingCapacity, residentsBySection } from '../src/sim/people/housing';
-import { slotsPerShift, staffing } from '../src/sim/people/jobs';
+import { jobsLacking, labourBySection, staffing } from '../src/sim/people/jobs';
 import { modifiersOf } from '../src/sim/research/modifiers';
 import { headroomCents, sectionValueCents } from '../src/sim/rivals/valuation';
 import type { Building, GameState, SectionState } from '../src/sim/state';
 import { worldOf } from '../src/sim/world/luna';
-import type { RawGoodId } from '../src/sim/world/types';
+import type { Plot, RawGoodId } from '../src/sim/world/types';
 
 interface Plan {
   type: BuildingTypeId;
+  /** The one section it may stand in; without it, any. */
+  sectionId?: number;
   deposit?: RawGoodId;
   recipeId?: RecipeId;
 }
@@ -111,61 +113,44 @@ function planIndex(s: GameState): number {
 
 const hasJobs = (type: BuildingTypeId) => Object.keys(BUILDINGS[type].jobs).length > 0;
 
-/** Job slots nobody fills, idle workers and empty beds, company-wide. */
-function workforce(s: GameState): { open: number; idle: number; beds: number } {
-  let slots = 0;
-  let beds = 0;
-  const mine = myBuildings(s);
-  for (const b of mine) {
-    beds += housingCapacity(b);
-    if (b.status === 'constructing') continue;
-    for (const n of Object.values(slotsPerShift(b))) slots += 3 * n;
-  }
-  const homes = new Set(mine.map((b) => b.id));
-  const p = s.people;
-  let people = 0;
-  let employed = 0;
-  for (let i = 0; i < p.count; i++) {
-    if (!homes.has(p.home[i]!)) continue;
-    people++;
-    if (p.job[i]! >= 0) employed++;
-  }
-  return { open: slots - employed, idle: people - employed, beds: beds - people };
-}
+const freePlot = (s: GameState, sectionId: number, fits: (p: Plot) => boolean) =>
+  worldOf(s).plots.find((p) => p.sectionId === sectionId && fits(p) && !plotOccupied(s, p.id));
 
 /**
- * The next building. Homes come first when jobs outnumber the people to fill them, an array when
- * a staffed grid browns out; otherwise the build order, but no new jobs nobody could take.
+ * The next building. Homes come first when jobs want skills nobody brought, an array when a
+ * staffed grid browns out; otherwise the build order, but no new jobs nobody could take.
  */
 function nextPlan(s: GameState): Plan | undefined {
   const mine = myBuildings(s);
   const goingUp = (type: BuildingTypeId) =>
     mine.some((b) => b.type === type && b.status === 'constructing');
-  const { open, idle, beds } = workforce(s);
-  if (open > idle && beds <= 0 && !goingUp('crewQuarters')) return { type: 'crewQuarters' };
+  const labour = labourBySection(s);
+  const residents = residentsBySection(s);
+  const lacking = new Map(mySections(s).map((x) => [x.id, jobsLacking(labour.get(x.id)!)]));
+  let beds = mine.reduce((n, b) => n + housingCapacity(b), 0);
+  for (const id of lacking.keys()) beds -= residents.get(id) ?? 0;
+  const worst = [...lacking]
+    .filter(([id, n]) => n > 0 && freePlot(s, id, (p) => p.kind === 'build'))
+    .sort((a, b) => b[1] - a[1])[0];
+  if (worst && beds <= 0 && !goingUp('crewQuarters')) {
+    return { type: 'crewQuarters', sectionId: worst[0] };
+  }
   const i = planIndex(s);
   const plan = i < 0 ? undefined : BUILD_ORDER[i];
-  if (plan && hasJobs(plan.type) && open > idle + Math.max(0, beds)) return undefined;
+  const open = [...lacking.values()].reduce((n, x) => n + x, 0);
+  if (plan && hasJobs(plan.type) && open > Math.max(0, beds)) return undefined;
   return plan;
 }
 
 function build(s: GameState, plan: Plan): Command[] {
   // Where people live first: the founding section, then the rest.
   const residents = residentsBySection(s);
-  const owned = mySections(s).sort(
-    (a, b) => (residents.get(b.id) ?? 0) - (residents.get(a.id) ?? 0),
-  );
-  const plots = worldOf(s).plots;
-  const plot = owned
-    .map((sec) =>
-      plots.find(
-        (p) =>
-          p.sectionId === sec.id &&
-          !plotOccupied(s, p.id) &&
-          (plan.deposit ? p.deposit?.goodId === plan.deposit : p.kind === 'build'),
-      ),
-    )
-    .find((p) => p !== undefined);
+  const owned = mySections(s)
+    .filter((x) => plan.sectionId === undefined || x.id === plan.sectionId)
+    .sort((a, b) => (residents.get(b.id) ?? 0) - (residents.get(a.id) ?? 0));
+  const fits = (p: Plot) =>
+    plan.deposit ? p.deposit?.goodId === plan.deposit : p.kind === 'build';
+  const plot = owned.map((sec) => freePlot(s, sec.id, fits)).find((p) => p !== undefined);
   if (!plot) return [];
   const cost = scaledCost(BUILDINGS[plan.type].cost, modifiersOf(s, PLAYER).build);
   const sec = s.sections.find((x) => x.id === plot.sectionId)!;
@@ -339,9 +324,7 @@ function power(s: GameState): Command[] {
     if (sec.power.factor >= 1 || sec.power.supplyKw === 0) continue;
     const arrays = mine.filter((b) => b.sectionId === sec.id && b.type === 'solarArray');
     if (arrays.some((b) => b.status !== 'active' || staffing(s, b) < 1)) continue;
-    const plot = worldOf(s).plots.find(
-      (p) => p.sectionId === sec.id && p.kind === 'build' && !plotOccupied(s, p.id),
-    );
+    const plot = freePlot(s, sec.id, (p) => p.kind === 'build');
     const smallest = [...arrays].sort((a, b) => a.level - b.level || a.id - b.id)[0];
     const def = BUILDINGS.solarArray;
     const base = plot ? def.cost : smallest && upgradeCost(def, smallest.level);
