@@ -35,6 +35,10 @@ export interface Company {
 export type BuildingStatus =
   'constructing' | 'upgrading' | 'active' | 'blocked' | 'unpowered' | 'unstaffed' | 'striking';
 
+/** Under construction or upgrade: it does no work. */
+export const busy = (b: Building): boolean =>
+  b.status === 'constructing' || b.status === 'upgrading';
+
 export type Priority = 'high' | 'normal' | 'low';
 
 export interface Building {

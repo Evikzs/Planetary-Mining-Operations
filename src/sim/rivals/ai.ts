@@ -42,7 +42,7 @@ import {
   type OptionSource,
   type RivalView,
 } from './options';
-import { care } from './people';
+import { care, training } from './people';
 import { labs, licences, patentValueCents, researchPick } from './research';
 import { EXTRACTORS, goodValueCents, hourlyMarginCents, sectionValueCents } from './valuation';
 
@@ -571,6 +571,7 @@ export const OPTION_SOURCES: OptionSource[] = [
   labs,
   researchPick,
   licences,
+  training,
 ];
 
 export type Dispatch = (state: GameState, cmd: Command, actor: CompanyId) => CommandResult;

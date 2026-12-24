@@ -48,6 +48,9 @@ export const ERROR_COPY: Record<CommandError, string> = {
   PATENTED: 'Another company holds the patent. Buy a licence, or wait until it expires.',
   QUEUE_FULL: 'The research queue is full. Take a node off it first.',
   NO_LICENCE: 'No licence is for sale on this node.',
+  IN_TRAINING: 'This worker is in training. Cancel the course first.',
+  NO_TRAINING_CENTRE: 'Build a training centre first.',
+  MAX_SKILL: 'This worker has nothing more to learn there.',
 };
 
 export const BUILDING_STATUS: Record<BuildingStatus, string> = {

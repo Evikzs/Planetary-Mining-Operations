@@ -27,6 +27,7 @@ import { migrationSystem } from './people/migration';
 import { moraleSystem } from './people/morale';
 import { needsSystem } from './people/needs';
 import { payrollSystem } from './people/payroll';
+import { cancelTraining, retrain, train, trainingSystem } from './people/training';
 import { fail, isValidCompanyName, OK, type Command, type CommandResult } from './commands';
 import type { SimEvent } from './events';
 import { rngFromState, type Rng } from './rng';
@@ -92,6 +93,8 @@ export const SYSTEMS: System[] = [
   beltsSystem,
   productionSystem,
   researchSystem,
+  // Taught like production works: with the crew and the power of this step.
+  trainingSystem,
   marketSystem,
   sharesSystem,
   contractsSystem,
@@ -190,6 +193,12 @@ export function applyCommand(
       return unqueueResearch(state, cmd.nodeId, actor);
     case 'buyLicence':
       return buyLicence(state, cmd.nodeId, actor);
+    case 'train':
+      return train(state, cmd.workerIds, cmd.to, actor);
+    case 'retrain':
+      return retrain(state, cmd, actor);
+    case 'cancelTraining':
+      return cancelTraining(state, cmd.workerId, actor);
     case 'setWageLevel': {
       const company = activeCompany(state, actor);
       if (!company) return fail('NOT_FOUNDED');

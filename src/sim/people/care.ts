@@ -1,7 +1,7 @@
 import { CARE, levelOutput } from '../../data/balance';
 import type { BuildingTypeId } from '../../data/buildings';
 import { modifiersAt } from '../research/modifiers';
-import type { GameState } from '../state';
+import { busy, type GameState } from '../state';
 import { staffing } from './jobs';
 
 /** Residents served, or the share of them, by clinics and by recreation centres. */
@@ -22,7 +22,7 @@ export function careServed(state: GameState): Map<number, Care> {
   const served = new Map<number, Care>();
   for (const b of state.buildings) {
     const need = NEED_OF[b.type];
-    if (!need || b.status === 'constructing' || b.status === 'upgrading') continue;
+    if (!need || busy(b)) continue;
     let here = served.get(b.sectionId);
     if (!here) served.set(b.sectionId, (here = { medical: 0, recreation: 0 }));
     here[need] +=

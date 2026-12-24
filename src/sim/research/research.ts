@@ -17,7 +17,7 @@ import { activeCompany, buildingOwner, companyOf, PLAYER, type CompanyId } from 
 import type { System } from '../engine';
 import type { SimEvent } from '../events';
 import { staffing, workforceProductivity } from '../people/jobs';
-import type { GameState } from '../state';
+import { busy, type GameState } from '../state';
 import { hasNode, modifiersOf } from './modifiers';
 import { expirePatents, grantPatent, payRoyalties } from './patents';
 import { patentOn, type ResearchState } from './state';
@@ -150,7 +150,7 @@ export function rpPerHour(state: GameState, co: CompanyId): { plain: number; pat
   const { research } = modifiersOf(state, co);
   for (const b of state.buildings) {
     const base = LAB_RP_PER_HOUR[b.type];
-    if (base === undefined || b.status === 'constructing' || b.status === 'upgrading') continue;
+    if (base === undefined || busy(b)) continue;
     if (buildingOwner(state, b) !== co) continue;
     rate[b.type === 'patentLab' ? 'patent' : 'plain'] +=
       base *

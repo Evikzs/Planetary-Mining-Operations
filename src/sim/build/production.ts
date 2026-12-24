@@ -5,14 +5,12 @@ import type { StepContext, System } from '../engine';
 import { add, take } from '../inventory';
 import { staffing, workforceProductivity } from '../people/jobs';
 import { modifiersAt } from '../research/modifiers';
-import type { Building, GameState } from '../state';
+import { busy, type Building, type GameState } from '../state';
 import { worldOf } from '../world/luna';
 import { nominalOutputTph, outputCapsKg } from './buffers';
 import { sectionState } from './sections';
 import { buildingOwner, PLAYER } from '../companies';
 import { receiveGoods, releaseGoods } from '../finance/books';
-
-const busy = (b: Building) => b.status === 'constructing' || b.status === 'upgrading';
 
 /** Share of nominal speed before inputs and output space limit it. */
 function speed(state: GameState, b: Building, ctx: StepContext): number {

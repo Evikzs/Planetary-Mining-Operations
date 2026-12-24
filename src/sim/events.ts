@@ -1,3 +1,4 @@
+import type { Skill } from '../data/buildings';
 import type { GoodId } from '../data/goods';
 import type { NodeId, ResearchId } from '../data/research';
 import { PLAYER, type CompanyId } from './companies';
@@ -25,6 +26,7 @@ export type SimEvent =
   | Of<{ t: 'shortage'; sectionId: number; need: 'air' | 'water' | 'food'; daysLeft: number }>
   | Of<{ t: 'careShort'; sectionId: number; need: 'medical' | 'recreation' }>
   | Of<{ t: 'arrivals'; sectionId: number; count: number }>
+  | Of<{ t: 'trained'; workerId: number; skill: Skill; level: number }>
   | Of<{ t: 'emigration'; count: number }>
   | Of<{ t: 'strike'; buildingId: number }>
   | Of<{ t: 'strikeEnded'; buildingId: number }>

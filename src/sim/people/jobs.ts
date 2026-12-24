@@ -214,6 +214,9 @@ export function assignWorker(
   if (i < 0) return fail('UNKNOWN_ID');
   const homeOf = state.buildings.find((x) => x.id === p.home[i]);
   if (!homeOf || buildingOwner(state, homeOf) !== actor) return fail('NOT_OWNED');
+  if (state.training.some((c) => c.workerId === cmd.workerId && c.centreId !== null)) {
+    return fail('IN_TRAINING');
+  }
   let job = -1;
   let shift: number = p.shift[i]!;
   if (cmd.buildingId !== null) {

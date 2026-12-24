@@ -23,6 +23,7 @@ import type { Order } from './market/orders';
 import { housingCapacity } from './people/housing';
 import { presentCrew, slotsPerShift, staffing } from './people/jobs';
 import type { NeedsMet } from './people/needs';
+import { trainingSeats, type Course } from './people/training';
 import { indexOfId, SKILL_CODE, SKILL_OF, workerName } from './people/store';
 import type { Building, BuildingStatus, Company, GameState, Priority } from './state';
 import type { CompanyColour } from '../data/companies';
@@ -253,6 +254,8 @@ export interface UiSnapshot {
   };
   alerts: Alert[];
   wageLevel: CompanyState['wageLevel'];
+  /** Seats in the player's training centres, and the workers who have or want one. */
+  training: { seats: number; taken: number; waiting: number };
   companies: CompanySummary[];
   /** Null before founding. */
   finance: FinanceView | null;
@@ -294,6 +297,7 @@ export interface PeopleRow {
   shift: number;
   morale: number;
   locked: boolean;
+  course: { to: Course['to']; hoursLeft: number; waiting: boolean } | null;
 }
 
 const isSite = (b: Building) => b.type === 'contractSite';
@@ -599,6 +603,7 @@ export function buildUiSnapshot(state: GameState): UiSnapshot {
       muted: [...state.story.muted],
     },
     alerts: structuredClone(state.alerts),
+    training: trainingView(state, owners),
     wageLevel: {
       ...(player?.wageLevel ?? perSkill<WageLevel>(() => 'standard')),
     },
@@ -644,6 +649,17 @@ const inBand = (morale: number, band: MoraleBand) =>
         : morale >= 75;
 
 /** One page of the workforce, filtered by home section, skill, morale band or worker id. */
+function trainingView(state: GameState, owners: Map<number, CompanyId>): UiSnapshot['training'] {
+  let seats = 0;
+  for (const b of state.buildings) {
+    if (b.type !== 'trainingCentre' || b.status === 'constructing') continue;
+    if (owners.get(b.id) === PLAYER) seats += trainingSeats(b);
+  }
+  const mine = state.training.filter((c) => c.companyId === PLAYER);
+  const waiting = mine.filter((c) => c.centreId === null).length;
+  return { seats, taken: mine.length - waiting, waiting };
+}
+
 export function queryPeople(
   state: GameState,
   filter: PeopleFilter,
@@ -663,6 +679,12 @@ export function queryPeople(
     if (filter.workerId !== undefined && p.id[i] !== filter.workerId) continue;
     matches.push(i);
   }
+  const courses = new Map(
+    state.training.map(({ workerId, to, hoursLeft, centreId }) => [
+      workerId,
+      { to, hoursLeft, waiting: centreId === null },
+    ]),
+  );
   const rows = matches.slice(offset, offset + limit).map((i) => ({
     id: p.id[i]!,
     name: workerName(p, i),
@@ -675,6 +697,7 @@ export function queryPeople(
     shift: p.shift[i]!,
     morale: Math.round(p.morale[i]!),
     locked: p.locked[i] === 1,
+    course: courses.get(p.id[i]!) ?? null,
   }));
   return { total: matches.length, rows };
 }

@@ -57,7 +57,10 @@ export type Command =
   | { t: 'placeBid'; auctionId: number; amountCents: number }
   | { t: 'setProxy'; auctionId: number; ceilingCents: number | null }
   | { t: 'research' | 'queueResearch' | 'unqueueResearch'; nodeId: ResearchId }
-  | { t: 'buyLicence'; nodeId: NodeId };
+  | { t: 'buyLicence'; nodeId: NodeId }
+  | { t: 'train'; workerIds: number[]; to: 'level' | Skill }
+  | { t: 'retrain'; from: Skill; to: Skill; count: number }
+  | { t: 'cancelTraining'; workerId: number };
 
 export type CommandError =
   | 'ALREADY_FOUNDED'
@@ -95,7 +98,10 @@ export type CommandError =
   | 'ALREADY_DONE'
   | 'PATENTED'
   | 'QUEUE_FULL'
-  | 'NO_LICENCE';
+  | 'NO_LICENCE'
+  | 'IN_TRAINING'
+  | 'NO_TRAINING_CENTRE'
+  | 'MAX_SKILL';
 
 export type CommandResult = { ok: true } | { ok: false; error: CommandError };
 

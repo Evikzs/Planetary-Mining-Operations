@@ -6,7 +6,7 @@ import type { System } from '../engine';
 import { add, take, type Inventory } from '../inventory';
 import { balance } from '../ledger';
 import { activeCompany, buildingOwner, cashAccount, PLAYER, type CompanyId } from '../companies';
-import { newId, type Building, type GameState, type Priority } from '../state';
+import { busy, newId, type Building, type GameState, type Priority } from '../state';
 import { evictResidents } from '../people/housing';
 import { releaseWorkers } from '../people/jobs';
 import { worldOf } from '../world/luna';
@@ -36,8 +36,6 @@ function consume(
   }
   return basis;
 }
-
-const busy = (b: Building) => b.status === 'constructing' || b.status === 'upgrading';
 
 export function findBuilding(state: GameState, id: number): Building | undefined {
   return state.buildings.find((b) => b.id === id);
