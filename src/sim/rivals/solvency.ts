@@ -114,13 +114,17 @@ export function takeOverSection(
 }
 
 /** An unsold assets lot: the section goes back to the Lunar Authority and its people leave. */
-export function returnSection(state: GameState, sectionId: number): void {
+export function returnSection(state: GameState, sectionId: number, events: SimEvent[]): void {
   const { from, bookCents } = releaseSection(state, sectionId);
   recognize(state, from, -bookCents);
   const ids = new Set(state.buildings.filter((b) => b.sectionId === sectionId).map((b) => b.id));
   const p = state.people;
+  const before = p.count;
   for (let i = p.count - 1; i >= 0; i--) {
     if (ids.has(p.home[i]!) || ids.has(p.job[i]!)) removeWorkerAt(p, i);
+  }
+  if (p.count < before) {
+    events.push({ t: 'emigration', companyId: from, count: before - p.count });
   }
   state.buildings = state.buildings.filter((b) => b.sectionId !== sectionId);
   state.belts = state.belts.filter((b) => b.sectionId !== sectionId);

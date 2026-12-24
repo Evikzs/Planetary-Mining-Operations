@@ -3,8 +3,8 @@ import { DEPRECIATION_MONTHS } from '../../../src/data/finance';
 import { PLAYER, playerCompany } from '../../../src/sim/companies';
 import { applyCommand, createGame, step } from '../../../src/sim/engine';
 import type { SimEvent } from '../../../src/sim/events';
-import { booksBalanced, netIncome } from '../../../src/sim/finance/books';
-import { closeMonth, CLOSED_KEPT, ratios } from '../../../src/sim/finance/statements';
+import { booksBalanced, netIncome, recognize } from '../../../src/sim/finance/books';
+import { balanceSheet, closeMonth, CLOSED_KEPT, ratios } from '../../../src/sim/finance/statements';
 import type { GameState } from '../../../src/sim/state';
 
 /** 2091-04-01 00:00: the first close. */
@@ -77,6 +77,18 @@ describe('statements', () => {
     near(a.income.expense.wages, b.income.expense.wages);
     near(a.income.expense.depreciation, b.income.expense.depreciation);
     near(a.balance.equity, b.balance.equity);
+  });
+
+  it('overdue debt is a liability of its own, not part of loans', () => {
+    const s = founded();
+    applyCommand(s, { t: 'takeLoan', amountCents: 5_000_000, months: 3 });
+    playerCompany(s)!.credit.overdueCents = 50_000;
+    recognize(s, PLAYER, -50_000);
+    const sheet = balanceSheet(s, PLAYER);
+    expect(sheet.loans).toBe(5_000_000);
+    expect(sheet.liabilities - sheet.loans - sheet.credit).toBe(50_000);
+    expect(ratios(s, PLAYER).debtToEquity).toBeCloseTo(5_050_000 / sheet.equity, 12);
+    expect(booksBalanced(s, PLAYER)).toEqual([]);
   });
 
   it('ratios are null when there is nothing to divide by', () => {

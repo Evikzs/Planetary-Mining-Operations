@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { makeBenchState, makeRivalBenchState } from '../../bot/scenes';
 import { openLot } from '../../src/sim/auctions';
+import { addTestCompany } from '../helpers/companies';
 import { ownersByBuilding, PLAYER } from '../../src/sim/companies';
 import { applyCommand, createGame, step } from '../../src/sim/engine';
 import type { Contract } from '../../src/sim/contracts/contracts';
@@ -192,6 +193,26 @@ describe('views', () => {
     const site = buildUiSnapshot(s).sites.find((x) => x.contractId === c.id)!;
     // Nobody has reached the site yet: the buses take a while.
     expect(site.crew).toEqual({ engineer: { slots: 2, shifts: [2, 2, 2], present: 0 } });
+  });
+
+  it('the leader of a lot sees no minimum bid', () => {
+    const s = founded();
+    addTestCompany(s, 1, world.sections.find((x) => x.id !== home)!.id);
+    const lot = openLot(
+      s,
+      { kind: 'section', sectionId: world.sections.findLast((x) => x.id !== home)!.id },
+      null,
+      3_000_000,
+      [],
+    );
+    const min = () => buildUiSnapshot(s).auctions.find((a) => a.id === lot.id)!.myMinBidCents;
+    expect(min()).toBe(3_000_000);
+    applyCommand(s, { t: 'placeBid', auctionId: lot.id, amountCents: 3_000_000 });
+    expect(min()).toBeNull();
+    expect(
+      applyCommand(s, { t: 'placeBid', auctionId: lot.id, amountCents: 4_000_000 }, 1),
+    ).toEqual({ ok: true });
+    expect(min()).toBeGreaterThan(4_000_000);
   });
 
   it('housing reports the average morale of its residents', () => {

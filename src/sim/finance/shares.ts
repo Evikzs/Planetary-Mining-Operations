@@ -370,7 +370,10 @@ function clearListing(state: GameState, l: Listing, ctx: StepContext): void {
   l.history.push(priceCents);
   if (l.history.length > HISTORY_HOURS) l.history.splice(0, l.history.length - HISTORY_HOURS);
   for (const o of orders) {
-    if (o.kind === 'market' || o.filled >= o.qty) closeShareOrder(state, o);
+    if (o.kind !== 'market' && o.filled < o.qty) continue;
+    // New shares nobody bought never came out: they leave the month's limit again.
+    if (o.issue) l.issuedThisMonth = Math.max(0, l.issuedThisMonth - (o.qty - o.filled));
+    closeShareOrder(state, o);
   }
 }
 

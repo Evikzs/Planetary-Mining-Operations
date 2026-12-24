@@ -11,6 +11,7 @@ import {
   bestReputation,
   changeReputation,
   PLAYER,
+  sectionOwner,
   type CompanyId,
 } from '../companies';
 import { presentCrew, releaseWorkers } from '../people/jobs';
@@ -210,6 +211,17 @@ export function failContract(state: GameState, events: SimEvent[], c: Contract):
   events.push({ t: 'contractFailed', contractId: c.id, companyId: c.holder ?? PLAYER });
 }
 
+/** Offers on public plots go to whoever owns the section now; with no owner they lapse. */
+function updateTenders(state: GameState): void {
+  for (const c of state.contracts) {
+    if (c.status !== 'offered' || c.plotId === null) continue;
+    c.tenderTo = sectionOwner(state, worldOf(state).plots[c.plotId]!.sectionId);
+  }
+  state.contracts = state.contracts.filter(
+    (c) => c.status !== 'offered' || c.plotId === null || c.tenderTo !== null,
+  );
+}
+
 export const contractsSystem: System = {
   id: 'contracts',
   step(state, ctx) {
@@ -222,6 +234,7 @@ export const contractsSystem: System = {
     }
     state.contracts = state.contracts.filter((c) => c.status !== 'offered' || now < c.deadlineTick);
     if (now % 60 === 0) {
+      updateTenders(state);
       // Tenders to rivals sit apart: they would crowd the player out of the board.
       const onBoard = state.contracts.filter(
         (c) => c.status === 'offered' && (c.tenderTo ?? PLAYER) === PLAYER,

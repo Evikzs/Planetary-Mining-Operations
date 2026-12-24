@@ -122,6 +122,20 @@ describe('shares', () => {
     expect(booksBalanced(s, PLAYER)).toEqual([]);
   });
 
+  it('a part-filled issue counts only the shares that sold', () => {
+    const s = founded();
+    const l = listingOf(s, PLAYER)!;
+    // Ten times the shares the public takes at the lowest price: most of the issue finds no buyer.
+    applyCommand(s, { t: 'issueShares', qty: 20_000 });
+    expect(l.issuedThisMonth).toBe(20_000);
+    const trades = toNextHour(s).filter((e) => e.t === 'shareTrade');
+    const sold = trades.reduce((n, e) => n + e.qty, 0);
+    expect(sold).toBeLessThan(20_000);
+    expect(l.issuedThisMonth).toBe(sold);
+    // The rest of the month's room is free again.
+    expect(applyCommand(s, { t: 'issueShares', qty: 1 })).toEqual({ ok: true });
+  });
+
   it('dividends at the close pay holders pro rata and reduce retained earnings', () => {
     const s = withRival();
     // Company 1 holds 10% of the player.

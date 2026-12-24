@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { COLONY } from '../../../src/data/balance';
 import { GOODS, type GoodId } from '../../../src/data/goods';
-import { sectionState } from '../../../src/sim/build/sections';
+import { ownSection, sectionState } from '../../../src/sim/build/sections';
 import type { Contract } from '../../../src/sim/contracts/contracts';
 import { generateOffer } from '../../../src/sim/contracts/generate';
 import { boardSize, maxActive, oreDeliveryReward } from '../../../src/sim/contracts/rewards';
@@ -15,6 +15,7 @@ import { createRng } from '../../../src/sim/rng';
 import type { GameState } from '../../../src/sim/state';
 import { worldOf } from '../../../src/sim/world/luna';
 import { openBooks } from '../../../src/sim/finance/books';
+import { addTestCompany } from '../../helpers/companies';
 
 const world = worldOf({ seed: 42 });
 const home = world.foundingSectionId;
@@ -133,6 +134,23 @@ describe('rewards and limits', () => {
 });
 
 describe('contracts', () => {
+  it('an offered tender follows the owner of its section, and ends with nobody there', () => {
+    const s = founded();
+    const next = world.sections[home]!.neighbors[0]!;
+    const section = ownSection(s, next, 0);
+    const plot = world.plots.find((p) => p.sectionId === next && p.kind === 'public')!;
+    const tender = offer(s, { type: 'infrastructure', plotId: plot.id, tenderTo: 0 });
+    const ore = offer(s);
+    addTestCompany(s, 1, world.sections.find((x) => x.id !== home && x.id !== next)!.id);
+    section.owner = 1;
+    run(s, 1, 'coarse');
+    expect(s.contracts.find((c) => c.id === tender.id)?.tenderTo).toBe(1);
+    s.sections = s.sections.filter((x) => x !== section);
+    run(s, 1, 'coarse');
+    expect(s.contracts.some((c) => c.id === tender.id)).toBe(false);
+    expect(s.contracts.find((c) => c.id === ore.id)?.tenderTo).toBeNull();
+  });
+
   it('partial then full delivery completes and pays', () => {
     const s = founded();
     const c = offer(s);

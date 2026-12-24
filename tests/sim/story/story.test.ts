@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { AUCTION } from '../../../src/data/auctions';
 import { NARRATOR_LINES } from '../../../src/data/companions/narrator';
 import { VETERAN_LINES } from '../../../src/data/companions/veteran';
-import { sectionState } from '../../../src/sim/build/sections';
+import { ownSection, sectionState } from '../../../src/sim/build/sections';
 import { deserializeState, serializeState } from '../../../src/save/serialize';
 import { PLAYER } from '../../../src/sim/companies';
 import { applyCommand, createGame, step } from '../../../src/sim/engine';
@@ -145,6 +145,20 @@ describe('story', () => {
     expect(lot).toMatchObject({ status: 'won', winner: PLAYER });
     expect(s.story.done).toContain('ch1.expansion');
     expect(s.story.codex).toContain('mech.auctions');
+  });
+
+  it('any section beside the charter ends ch1.expansion, whatever it cost', () => {
+    const s = founded();
+    const before = TUTORIAL.slice(0, TUTORIAL.indexOf('ch1.expansion'));
+    s.story.seen = [...before];
+    s.story.done = [...before];
+    s.story.queue = [];
+    run(s, 1);
+    expect(s.story.done).not.toContain('ch1.expansion');
+    // Land from the first release's land office has no price on the books.
+    expect(ownSection(s, world.sections[home]!.neighbors[0]!, PLAYER).landCents).toBe(0);
+    run(s, 1);
+    expect(s.story.done).toContain('ch1.expansion');
   });
 
   it('a saved mech.landOffice entry loads as mech.auctions', () => {

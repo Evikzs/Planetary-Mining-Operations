@@ -280,7 +280,7 @@ function settle(state: GameState, a: Auction, events: SimEvent[]): void {
   }
   a.status = 'unsold';
   events.push({ t: 'auctionUnsold', auctionId: a.id, sectionId: a.lot.sectionId });
-  if (a.lot.kind === 'assets') returnSection(state, a.lot.sectionId);
+  if (a.lot.kind === 'assets') returnSection(state, a.lot.sectionId, events);
 }
 
 /** Every 12 game hours the Lunar Authority puts one section next to an owned one on auction. */

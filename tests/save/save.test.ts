@@ -111,6 +111,62 @@ describe('save files', () => {
     expect(checkInvariants(s)).toEqual([]);
   });
 
+  it('a v2 save keeps its cash, its orders and its contracts', () => {
+    const old = structuredClone(v2fixture) as unknown as SaveFile;
+    const state = old.state as Record<string, unknown> & {
+      nextId: number;
+      ledger: { balances: Record<string, number> };
+    };
+    const cash = state.ledger.balances.player!;
+    const order = {
+      id: state.nextId++,
+      goodId: 'glass',
+      side: 'sell',
+      kind: 'limit',
+      qtyKg: 1000,
+      filledKg: 0,
+      limitCents: 9_999_999,
+      sectionId: 56,
+      escrowKg: 1000,
+      escrowCents: 0,
+      placedTick: 100,
+    };
+    const contract = (status: string, type: string) => ({
+      id: state.nextId++,
+      type,
+      issuer: 'Lunar Authority',
+      status,
+      offeredTick: 0,
+      deadlineTick: 100_000,
+      hours: 100,
+      rewardCents: 100_000,
+      repGain: 3,
+      repLoss: 5,
+      stages: [{ kind: 'deliver', needKg: { ilmenite: 10_000 }, doneKg: {} }],
+      stageIndex: 0,
+      plotId: null,
+      asset: null,
+    });
+    state.orders = [order];
+    state.contracts = [
+      contract('active', 'oreDelivery'),
+      contract('offered', 'oreDelivery'),
+      contract('offered', 'infrastructure'),
+    ];
+    old.checksum = computeChecksum(old);
+    const res = fromSaveFile(old);
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    const s = res.state;
+    expect(s.ledger.balances['co:0']).toBe(cash);
+    expect(s.orders).toEqual([{ ...order, companyId: 0 }]);
+    expect(s.contracts.map((c) => [c.status, c.holder, c.tenderTo])).toEqual([
+      ['active', 0, null],
+      ['offered', null, null],
+      ['offered', null, 0],
+    ]);
+  });
+
   it('loads the v1 fixture through both migrations', () => {
     const res = fromSaveFile(fixture);
     expect(res.ok && res.state.companies[0]!.name).toBe('Selene Rock Co');

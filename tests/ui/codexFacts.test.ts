@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { CODEX } from '../../src/data/codex';
 import { codexFacts } from '../../src/ui/tabs/codexFacts';
 
 describe('codex facts', () => {
@@ -30,6 +31,24 @@ describe('codex facts', () => {
       label: 'Recipes',
       value: 'Steel, Titanium alloy, Aluminium, Glass, Sintered concrete',
     });
+  });
+
+  it('mechanics show their numbers from the data, not from the text', () => {
+    expect(codexFacts('mech.auctions')).toEqual([
+      { label: 'Listing fee', value: 'LM 2,000.00' },
+      { label: 'Reserve', value: 'LM 30,000.00' },
+      { label: 'Runs for', value: '3 h' },
+    ]);
+    expect(codexFacts('concept.interest')).toEqual([
+      {
+        label: 'Rate a month',
+        value: 'AAA 2.2%, AA 2.4%, A 2.7%, BBB 3.2%, BB 4%, B 5.5%, CCC 8%',
+      },
+    ]);
+    const bodies = Object.values(CODEX)
+      .map((e) => e.body)
+      .join(' ');
+    expect(bodies).not.toMatch(/LM 2,000|LM 30,000|2\.7%|5\.5%/);
   });
 
   it('other entries have no data table', () => {

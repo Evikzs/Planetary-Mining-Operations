@@ -70,9 +70,9 @@ export function cashFlowStatement(p: Period): CashFlowStatement {
   return { operating, investing, financing, net: operating + investing + financing };
 }
 
-/** Loans outstanding plus payments overdue. */
+/** Loan principal outstanding; overdue payments are a liability of their own. */
 function loansOwed(state: GameState, co: CompanyId): number {
-  let owed = companyOf(state, co)!.credit.overdueCents;
+  let owed = 0;
   for (const l of state.loans) if (l.companyId === co) owed += l.principalCents;
   return owed;
 }
@@ -126,7 +126,7 @@ export function ratios(state: GameState, co: CompanyId): Ratios {
     eps,
     pe: listing && eps !== null && eps > 0 ? listing.priceCents / (eps * 12) : null,
     roe: ratio(income.netIncome * 12, balance.equity),
-    debtToEquity: ratio(balance.loans + balance.credit, balance.equity),
+    debtToEquity: ratio(balance.liabilities, balance.equity),
     interestCover: ratio(income.netIncome + interest, interest),
     currentRatio: ratio(balance.cash + balance.inventory, balance.credit + dueSoon(state, co)),
   };

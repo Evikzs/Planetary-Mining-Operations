@@ -61,8 +61,8 @@ const COMPLETE: Partial<Record<BeatId, (s: GameState) => boolean>> = {
   'ch1.firstContract': (s) =>
     s.contracts.some((c) => c.status === 'completed' && c.holder === PLAYER),
   'ch1.firstRefinery': (s) => (s.stats.producedKg.steel ?? 0) > 0,
-  // Land the player paid for: the charter section came free.
-  'ch1.expansion': (s) => s.sections.some((x) => x.owner === PLAYER && x.landCents > 0),
+  'ch1.expansion': (s) =>
+    s.sections.some((x) => x.owner === PLAYER && x.id !== playerCompany(s)!.charterSectionId),
 };
 
 function finish(state: GameState, beat: BeatId): void {

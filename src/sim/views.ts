@@ -416,7 +416,11 @@ function auctionViews(state: GameState): AuctionView[] {
       leaderAmountCents: lead?.amountCents ?? null,
       bids: a.bids.length,
       myProxyCents: a.proxies.find((p) => p.companyId === PLAYER)?.ceilingCents ?? null,
-      myMinBidCents: a.status === 'open' && bidding ? minBidCents(state, a, PLAYER) : null,
+      // A leader cannot bid against itself.
+      myMinBidCents:
+        a.status === 'open' && bidding && lead?.companyId !== PLAYER
+          ? minBidCents(state, a, PLAYER)
+          : null,
       winner: a.winner,
       priceCents: a.priceCents,
     };

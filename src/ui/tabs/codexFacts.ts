@@ -1,7 +1,9 @@
+import { AUCTION } from '../../data/auctions';
 import { BUILDINGS, RECIPES, SKILLS, type BuildingTypeId } from '../../data/buildings';
 import { SKILL_NAME, SKILL_NAMES } from '../../data/copy';
 import { GOODS, type GoodId } from '../../data/goods';
-import { formatMoney, formatNumber } from '../format';
+import { loanRate, RATINGS } from '../../sim/finance/credit';
+import { formatGameDuration, formatMoney, formatNumber } from '../format';
 
 export interface Fact {
   label: string;
@@ -57,12 +59,33 @@ function buildingFacts(id: BuildingTypeId): Fact[] {
   return facts;
 }
 
-/** The data table under a Codex entry: prices and trade for goods; cost, crew and work for buildings. */
+/** Numbers a mechanic or concept runs on, read from the data so the text cannot drift from them. */
+const RULE_FACTS: Record<string, () => Fact[]> = {
+  'mech.auctions': () => [
+    { label: 'Listing fee', value: formatMoney(AUCTION.listingFeeCents) },
+    { label: 'Reserve', value: formatMoney(AUCTION.reserveCents) },
+    { label: 'Runs for', value: formatGameDuration(AUCTION.durationTicks) },
+  ],
+  'concept.interest': () => [
+    {
+      label: 'Rate a month',
+      value: RATINGS.flatMap((r) => {
+        const rate = loanRate(r);
+        return rate === null ? [] : [`${r} ${+(rate * 100).toFixed(1)}%`];
+      }).join(', '),
+    },
+  ],
+};
+
+/**
+ * The data table under a Codex entry: prices and trade for goods; cost, crew and work for
+ * buildings; the numbers behind a rule.
+ */
 export function codexFacts(entryId: string): Fact[] {
   const [kind, id] = entryId.split('.');
   if (kind === 'good' && id && id in GOODS) return goodFacts(id as GoodId);
   if (kind === 'building' && id && BUILDABLE.includes(id as BuildingTypeId)) {
     return buildingFacts(id as BuildingTypeId);
   }
-  return [];
+  return RULE_FACTS[entryId]?.() ?? [];
 }

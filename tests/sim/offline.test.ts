@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { makeBenchState, makeRivalBenchState } from '../../bot/scenes';
 import { AUCTION } from '../../src/data/auctions';
+import { openLot } from '../../src/sim/auctions';
 import { OFFLINE } from '../../src/data/balance';
 import type { Skill } from '../../src/data/buildings';
 import { applyCommand, createGame, step } from '../../src/sim/engine';
 import { PLAYER } from '../../src/sim/companies';
 import { incomeStatement } from '../../src/sim/finance/statements';
 import { cashOut, openBooks, recognize } from '../../src/sim/finance/books';
-import { ownSection } from '../../src/sim/build/sections';
+import { addBuilding, ownSection } from '../../src/sim/build/sections';
 import { balance as ledgerBalance } from '../../src/sim/ledger';
 import { hashState } from '../../src/sim/hash';
 import { awayAlerts, runCatchUp } from '../../src/sim/offline';
@@ -16,6 +17,7 @@ import { autoAssign, slotsPerShift } from '../../src/sim/people/jobs';
 import { addWorker, SKILL_CODE } from '../../src/sim/people/store';
 import type { GameState } from '../../src/sim/state';
 import { worldOf } from '../../src/sim/world/luna';
+import { addTestCompany } from '../helpers/companies';
 
 const world = worldOf({ seed: 42 });
 const home = world.foundingSectionId;
@@ -205,6 +207,67 @@ describe('offline catch-up', () => {
     const summary = runCatchUp(s, 8 * HOUR_MS, 1);
     expect(summary.sectionsLost).toBe(1);
     expect(summary.alerts.map((a) => a.t)).toContain('debtWrittenOff');
+  });
+
+  it('a proxy bids on and wins a lot during a catch-up', () => {
+    const s = createGame(42, { rivals: false });
+    applyCommand(s, { t: 'foundCompany', name: 'Selene Rock Co', companionId: 'veteran' });
+    const rival = world.sections.findLast((x) => x.id !== home)!.id;
+    addTestCompany(s, 1, rival);
+    const [next] = world.sections[home]!.neighbors;
+    const lot = openLot(s, { kind: 'section', sectionId: next! }, null, 3_000_000, []);
+    applyCommand(s, { t: 'setProxy', auctionId: lot.id, ceilingCents: 9_000_000 });
+    // A rival's proxy that the player's must answer once the player is away.
+    lot.proxies.push({ companyId: 1, ceilingCents: 5_000_000 });
+    const left = s.tick;
+    const summary = runCatchUp(s, 5 * HOUR_MS, 1);
+    expect(summary.auctionsWon).toBe(1);
+    expect(lot).toMatchObject({ status: 'won', winner: PLAYER });
+    expect(lot.bids.filter((b) => b.tick > left).length).toBeGreaterThan(2);
+    // One step over the rival's last bid, not the player's ceiling.
+    expect(lot.priceCents).toBeGreaterThan(5_000_000 / 1.05);
+    expect(lot.priceCents).toBeLessThanOrEqual(5_000_000 * 1.05);
+  });
+
+  it('people who leave with an unsold seized section are departures', () => {
+    const s = createGame(42, { rivals: false });
+    applyCommand(s, { t: 'foundCompany', name: 'Selene Rock Co', companionId: 'veteran' });
+    const next = world.sections[home]!.neighbors[0]!;
+    ownSection(s, next, PLAYER);
+    openBooks(s, PLAYER);
+    const plot = world.plots.find((p) => p.sectionId === next && p.kind === 'build')!;
+    const quarters = addBuilding(s, plot, 'crewQuarters', 'active');
+    for (let i = 0; i < 7; i++) {
+      addWorker(s.people, {
+        first: 0,
+        last: 0,
+        skill: SKILL_CODE.miner,
+        level: 1,
+        home: quarters.id,
+      });
+    }
+    const c = s.companies[PLAYER]!;
+    cashOut(
+      s,
+      PLAYER,
+      ledgerBalance(s.ledger, 'co:0'),
+      { to: 'expense', line: 'other' },
+      'operating',
+    );
+    c.credit.overdueCents += 200_000_000;
+    recognize(s, PLAYER, -200_000_000);
+    c.credit.default = { sinceTick: s.tick };
+    // Nobody bids above the reserve, so the section goes back to the Authority.
+    openLot(
+      s,
+      { kind: 'assets', sectionId: next, fromCompanyId: PLAYER },
+      null,
+      100_000_000,
+      [],
+    ).endTick = s.tick + 60;
+    const summary = runCatchUp(s, 2 * HOUR_MS, 1);
+    expect(summary.sectionsLost).toBe(1);
+    expect(summary.departures).toBe(7);
   });
 
   it('keeps one alert per type and section', () => {

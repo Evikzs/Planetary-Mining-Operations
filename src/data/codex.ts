@@ -147,7 +147,7 @@ const OTHER: Record<string, CodexEntry> = {
   'mech.auctions': {
     title: 'Auctions',
     category: 'mechanics',
-    body: 'Sections change hands at auction. Any company can open a lot on an unowned section for LM 2,000; the Lunar Authority opens one every 12 game hours. Bids start at the LM 30,000 reserve and count for their amount times a reputation bonus. A lot runs 3 game hours; a late bid adds 30 game minutes, up to 10 game hours. A proxy bids the minimum for you up to your ceiling, even while you are away.',
+    body: 'Sections change hands at auction. Any company can open a lot on an unowned section for a listing fee; the Lunar Authority opens one every 12 game hours. Bids start at the reserve and count for their amount times a reputation bonus. A late bid adds 30 game minutes, up to 10 game hours in all. A proxy bids the minimum for you up to your ceiling, even while you are away.',
   },
   'mech.rivals': {
     title: 'Rivals',
@@ -263,7 +263,7 @@ export const CODEX: Record<string, CodexEntry> = {
   'concept.interest': {
     title: 'Interest',
     category: 'concepts',
-    body: "The price of borrowed money, charged as a share of what you owe. Here it is quoted per month and charged every hour. The rate is the Lunar Authority's base rate plus a spread for your credit rating: 2.7% a month at A, 5.5% at B.",
+    body: "The price of borrowed money, charged as a share of what you owe. Here it is quoted per month and charged every hour. The rate is the Lunar Authority's base rate plus a spread for your credit rating.",
     realWorld:
       'Central banks set a base rate, and banks add a margin for risk. Small rates compound: 2% a month is about 27% a year.',
   },
