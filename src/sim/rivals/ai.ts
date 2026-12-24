@@ -1,5 +1,5 @@
 import { AUCTION } from '../../data/auctions';
-import { levelOutput, scaledCost, WAGE_LEVEL, type WageLevel } from '../../data/balance';
+import { levelOutput, WAGE_LEVEL, type WageLevel } from '../../data/balance';
 import {
   BUILDINGS,
   RECIPES,
@@ -7,65 +7,41 @@ import {
   type BuildingTypeId,
   type RecipeId,
 } from '../../data/buildings';
-import { ARCHETYPES, OFFER_WAIT_HOURS, type ArchetypeWeights } from '../../data/companies';
+import { OFFER_WAIT_HOURS } from '../../data/companies';
 import { MIN_LOAN_CENTS } from '../../data/finance';
 import { GOODS, type GoodId } from '../../data/goods';
 import { leadingBid, listingFeeCents, lotSection, minBidCents, type Auction } from '../auctions';
 import type { Command, CommandResult } from '../commands';
-import { cashAccount, type Archetype, type CompanyId, type CompanyState } from '../companies';
+import type { Archetype, CompanyId, CompanyState } from '../companies';
 import { maxActive } from '../contracts/rewards';
 import { applyCommand, type System } from '../engine';
 import { assets, liabilities } from '../finance/books';
 import { borrowingRoomCents, loanRateFor, loansOf } from '../finance/credit';
 import { listingOf, type Listing } from '../finance/shares';
-import { balance } from '../ledger';
-import { housingCapacity } from '../people/housing';
-import { slotsPerShift } from '../people/jobs';
 import { NEEDS } from '../people/needs';
-import { hourlyWageCents } from '../people/payroll';
-import { SKILL_OF } from '../people/store';
-import { modifiersOf } from '../research/modifiers';
-import type { Building, GameState, SectionState } from '../state';
+import type { GameState, SectionState } from '../state';
 import { worldOf } from '../world/luna';
-import type { Plot } from '../world/types';
 import {
-  EXTRACTORS,
-  goodValueCents,
-  headroomCents,
-  hourlyMarginCents,
-  sectionValueCents,
-} from './valuation';
-
-/** A command a rival could send, with what it is worth to it, in cents of value a game day. */
-export interface Option {
-  cmd: Command;
-  utility: number;
-  why: string;
-  /** Cash it spends at once; the decision keeps 3 days of wages in hand. */
-  costCents?: number;
-  /** Workers the new building needs over three shifts. */
-  crew?: number;
-}
-
-/** Everything a rival weighs in one decision, worked out once. */
-export interface RivalView {
-  state: GameState;
-  company: CompanyState;
-  w: ArchetypeWeights;
-  sections: SectionState[];
-  buildings: Building[];
-  freePlots: Plot[];
-  cash: number;
-  wagesPerDay: number;
-  /** Cash and unused credit less a day of wages: the most it may bid or borrow. */
-  headroom: number;
-  residents: Map<number, number>;
-  idle: number;
-  freeBeds: number;
-  open: number;
-}
-
-export type OptionSource = (v: RivalView) => Option[];
+  building,
+  buildOrBuy,
+  buy,
+  costOf,
+  crewOf,
+  HOUSING,
+  LIFE_SUPPORT,
+  pending,
+  plotFor,
+  POLICY,
+  RESERVE_DAYS,
+  spareCrew,
+  tonnes,
+  URGENT,
+  view,
+  type Option,
+  type OptionSource,
+  type RivalView,
+} from './options';
+import { EXTRACTORS, goodValueCents, hourlyMarginCents, sectionValueCents } from './valuation';
 
 export const ACTIONS_PER_DECISION = 3;
 
@@ -92,89 +68,6 @@ const MATERIALS = new Set<GoodId>(
 
 /** Raw ore a depot keeps for delivery contracts, as the M1 bot does. */
 const ORE_RESERVE_KG = 150_000;
-/** Days of wages a rival keeps in cash through every spend: the credit line can shrink at a close. */
-const RESERVE_DAYS = 3;
-const LIFE_SUPPORT = 1e9;
-const URGENT = 1e8;
-/** A free policy change that happens once: it goes ahead of trade and builds. */
-const POLICY = 1e7;
-const HOUSING = 1e6;
-const tonnes = (kg: number) => Math.ceil(kg / 1000) * 1000;
-
-function view(state: GameState, company: CompanyState): RivalView {
-  const sections = state.sections.filter((s) => s.owner === company.id);
-  const ids = new Set(sections.map((s) => s.id));
-  const buildings = state.buildings.filter((b) => ids.has(b.sectionId));
-  const occupied = new Set(state.buildings.map((b) => b.plotId));
-  const freePlots = worldOf(state).plots.filter(
-    (p) =>
-      ids.has(p.sectionId) && (p.kind === 'build' || p.kind === 'deposit') && !occupied.has(p.id),
-  );
-  // One pass over the people: head count, wages and residents of the company's own sections.
-  const homeSection = new Map(buildings.map((b) => [b.id, b.sectionId]));
-  const residents = new Map<number, number>();
-  let workers = 0;
-  let employed = 0;
-  let wagesPerHour = 0;
-  const p = state.people;
-  for (let i = 0; i < p.count; i++) {
-    const sid = homeSection.get(p.home[i]!);
-    if (sid === undefined) continue;
-    workers++;
-    if (p.job[i]! >= 0) employed++;
-    residents.set(sid, (residents.get(sid) ?? 0) + 1);
-    wagesPerHour += hourlyWageCents(SKILL_OF[p.skill[i]!]!, company.wageLevel);
-  }
-  let beds = 0;
-  let slots = 0;
-  for (const b of buildings) {
-    beds += housingCapacity(b);
-    if (b.status === 'constructing') continue;
-    for (const n of Object.values(slotsPerShift(b))) slots += 3 * n;
-  }
-  return {
-    state,
-    company,
-    w: ARCHETYPES[company.archetype!],
-    sections,
-    buildings,
-    freePlots,
-    cash: balance(state.ledger, cashAccount(company.id)),
-    wagesPerDay: wagesPerHour * 24,
-    headroom: headroomCents(state, company.id, wagesPerHour),
-    residents,
-    idle: workers - employed,
-    freeBeds: beds - workers,
-    open: slots - employed,
-  };
-}
-
-/** Kg already on order to buy (or sell) in a section. */
-function pending(v: RivalView, sectionId: number, g: GoodId, side: 'buy' | 'sell'): number {
-  let kg = 0;
-  for (const o of v.state.orders) {
-    if (
-      o.companyId === v.company.id &&
-      o.sectionId === sectionId &&
-      o.goodId === g &&
-      o.side === side
-    ) {
-      kg += o.qtyKg - o.filledKg;
-    }
-  }
-  return kg;
-}
-
-const buy = (sectionId: number, goodId: GoodId, qtyKg: number, limitCents?: number): Command => ({
-  t: 'placeOrder',
-  goodId,
-  side: 'buy',
-  kind: limitCents === undefined ? 'market' : 'limit',
-  qtyKg,
-  limitCents,
-  sectionId,
-});
-
 /** Air, water and food for three days, before anything else. */
 const lifeSupport: OptionSource = (v) =>
   v.sections.flatMap((sec) => {
@@ -330,59 +223,6 @@ const contracts: OptionSource = (v) => {
   }
   return out;
 };
-
-function plotFor(v: RivalView, sectionId: number | null, kind: Plot['kind']): Plot | undefined {
-  return v.freePlots.find(
-    (p) => p.kind === kind && (sectionId === null || p.sectionId === sectionId),
-  );
-}
-
-const building = (v: RivalView, type: BuildingTypeId) =>
-  v.buildings.some((b) => b.type === type && b.status === 'constructing');
-
-const crewOf = (type: BuildingTypeId) =>
-  Object.values(BUILDINGS[type].jobs).reduce((n, x) => n + 3 * x, 0);
-
-/** Workers a company builds for: idle hands and free beds, times how far ahead it builds. */
-const spareCrew = (v: RivalView) => Math.floor((v.idle + Math.max(0, v.freeBeds)) * v.w.expand);
-
-/** What a type costs this company, its research included. */
-const costOf = (v: RivalView, type: BuildingTypeId) =>
-  scaledCost(BUILDINGS[type].cost, modifiersOf(v.state, v.company.id).build);
-
-/** A build when the depot holds its materials; else a limit buy of the first one short. */
-function buildOrBuy(
-  v: RivalView,
-  plot: Plot,
-  type: BuildingTypeId,
-  recipeId: RecipeId | null,
-  utility: number,
-  why: string,
-): Option | null {
-  const cost = costOf(v, type);
-  const depot = v.sections.find((s) => s.id === plot.sectionId)!.depot;
-  const short = (Object.entries(cost.materials) as [GoodId, number][])
-    .map(([g, t]) => [g, Math.round(t * 1000) - (depot[g] ?? 0)] as const)
-    .find(([, kg]) => kg > 0);
-  if (!short) {
-    return {
-      cmd: { t: 'build', plotId: plot.id, type, recipeId: recipeId ?? undefined },
-      utility,
-      why: `${why} ${plot.id}`,
-      costCents: cost.cents,
-      crew: crewOf(type),
-    };
-  }
-  const [g, kg] = short;
-  if (pending(v, plot.sectionId, g, 'buy') > 0) return null;
-  const qty = tonnes(kg);
-  return {
-    cmd: buy(plot.sectionId, g, qty, Math.round(v.state.market[g].lastCents * 1.2)),
-    utility: utility * 0.9,
-    why: `materials ${why}`,
-    costCents: goodValueCents(v.state, g, qty),
-  };
-}
 
 /** A section short of power gets a solar array, unless its arrays only lack technicians. */
 const power: OptionSource = (v) => {
