@@ -151,12 +151,13 @@ export function createSky(renderer: WebGLRenderer, seed: number, reducedMotion: 
   });
   const stars = new Points(starGeo, starMaterial);
 
+  // The dust draws after everything solid, so the ground and the worlds hide it before it is
+  // shaded; the stars are the first of the see-through things.
+  dust.renderOrder = 100;
+  stars.renderOrder = -20;
+  dust.frustumCulled = stars.frustumCulled = false;
   const group = new Group();
-  [dust, stars].forEach((o, i) => {
-    o.frustumCulled = false;
-    o.renderOrder = -30 + i * 10;
-    group.add(o);
-  });
+  group.add(dust, stars);
   return {
     group,
     update(time, pixelRatio) {

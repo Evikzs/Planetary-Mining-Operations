@@ -22,8 +22,8 @@ const FAST_FOR_MS = 5000;
 // One stalled frame is a hitch, not a slow device: count at most this much of it.
 const MAX_FRAME_MS = 250;
 
-/** Lowers the pixel ratio while frames stay slow and raises it back while they stay fast. */
-export function createDprController(max: number) {
+/** Lowers the pixel ratio, to `min`, while frames stay slow and raises it back while they stay fast. */
+export function createDprController(max: number, min = 1) {
   let value = max;
   let avg = 1000 / 60;
   let slowFor = 0;
@@ -41,8 +41,8 @@ export function createDprController(max: number) {
       avg += (ms - avg) * 0.1;
       slowFor = avg > SLOW_MS ? slowFor + ms : 0;
       fastFor = avg < FAST_MS ? fastFor + ms : 0;
-      if (slowFor >= SLOW_FOR_MS && value > 1) {
-        value = Math.max(1, value - 0.25);
+      if (slowFor >= SLOW_FOR_MS && value > min) {
+        value = Math.max(min, value - 0.25);
         slowFor = 0;
         return value;
       }

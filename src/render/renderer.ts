@@ -152,13 +152,16 @@ export function createRenderer(canvas: HTMLCanvasElement, opts: RendererOptions)
   const radius = LUNA_RADIUS;
   const terrain = createTerrain(opts.seed);
   const high = opts.quality === 'high';
-  const gl = new WebGLRenderer({ canvas, antialias: !high, powerPreference: 'high-performance' });
+  const gl = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
   gl.info.autoReset = false;
   gl.toneMapping = NeutralToneMapping;
   gl.shadowMap.enabled = high;
   gl.shadowMap.type = PCFShadowMap;
   gl.setClearColor(ink.night);
-  const dpr = createDprController(Math.min(window.devicePixelRatio || 1, high ? 2 : 1));
+  const dpr = createDprController(
+    Math.min(window.devicePixelRatio || 1, high ? 2 : 1),
+    high ? 1 : 0.5,
+  );
   gl.setPixelRatio(dpr.value);
 
   const scene = new Scene();

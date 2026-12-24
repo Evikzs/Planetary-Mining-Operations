@@ -6,6 +6,11 @@ test('the globe renders chunks', async ({ page }) => {
   await expect
     .poll(() => page.evaluate(() => window.__pmo.renderStats()?.chunksVisible ?? 0))
     .toBeGreaterThan(0);
+  // High quality multisamples in its own target and low not at all: the canvas never pays for it.
+  const multisampled = await page
+    .getByTestId('map-canvas')
+    .evaluate((c: HTMLCanvasElement) => c.getContext('webgl2')?.getContextAttributes()?.antialias);
+  expect(multisampled).toBe(false);
 });
 
 test('?nowebgl=1 shows the WebGL 2 message', async ({ page }) => {

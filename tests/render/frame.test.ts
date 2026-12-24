@@ -30,6 +30,14 @@ describe('frame', () => {
     expect(c.value).toBe(2);
   });
 
+  it('a low-quality map may go below one pixel per CSS pixel, down to half', () => {
+    const c = createDprController(1, 0.5);
+    feed(c, 100, 200);
+    expect(c.value).toBe(0.5);
+    feed(c, 8, 10_000);
+    expect(c.value).toBe(1);
+  });
+
   it('a single long hitch does not drop the pixel ratio', () => {
     const c = createDprController(2);
     feed(c, 16, 60);
