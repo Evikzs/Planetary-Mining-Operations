@@ -1,4 +1,5 @@
 import type { ComponentChildren } from 'preact';
+import { roadTool } from '../../client/mapTool';
 import { gameRenderer, motion, selection, ui, world } from '../../client/store';
 import { CARE } from '../../data/balance';
 import { BUILDINGS, RECIPES, SKILLS, type BuildingTypeId } from '../../data/buildings';
@@ -23,6 +24,7 @@ import { AuctionPanel, OpenAuction } from '../components/AuctionPanel';
 import { formatGameDuration, formatMass, formatNumber } from '../format';
 import { Icon } from '../icons';
 import { activeTab, type TabId } from './tabs';
+import { startTool } from './ToolBar';
 
 interface Fact {
   label: string;
@@ -251,10 +253,19 @@ function sectionView(id: number, w: WorldView, snap: UiSnapshot | null): View | 
   return {
     title: `Section ${s.id}`,
     facts,
-    extra: lot ? (
-      <AuctionPanel key={lot.id} auctionId={lot.id} />
-    ) : (
-      snap?.company && s.owner === null && <OpenAuction key={s.id} sectionId={s.id} />
+    extra: (
+      <>
+        {lot ? (
+          <AuctionPanel key={lot.id} auctionId={lot.id} />
+        ) : (
+          snap?.company && s.owner === null && <OpenAuction key={s.id} sectionId={s.id} />
+        )}
+        {mine && (
+          <button type="button" class="action" onClick={() => startTool(roadTool(id))}>
+            Edit roads
+          </button>
+        )}
+      </>
     ),
   };
 }

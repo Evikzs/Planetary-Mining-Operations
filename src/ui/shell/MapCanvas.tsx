@@ -1,5 +1,6 @@
 import { effect } from '@preact/signals';
 import { useEffect, useRef } from 'preact/hooks';
+import { clickMap, mapTool, toolBack, toolPreview } from '../../client/mapTool';
 import {
   cameraAltitude,
   compass,
@@ -21,6 +22,7 @@ import { heading, type GlobeCameraState } from '../../render/camera/globeCamera'
 import { createRenderer } from '../../render/renderer';
 import { LOCAL_MAX_ALT } from '../../shared/scale';
 import type { DebugFlags } from '../../worker/protocol';
+import { leaveTool } from './ToolBar';
 
 // The founding camera: down to the hub from where the Moon was turning.
 const HOME_ALTITUDE = 4;
@@ -46,9 +48,22 @@ export function MapCanvas({ flags }: { flags: DebugFlags }) {
       reducedMotion: reduced,
       quality,
       fixedPixelRatio: flags.freeze,
-      onPick: (pick) => (selection.value = pick),
-      // Right-click lets go of the selection; later, it also leaves an editing tool.
-      onCancel: () => (selection.value = null),
+      onPick(pick, at) {
+        if (!mapTool.value) {
+          selection.value = pick;
+          return;
+        }
+        const dir = r.ground(at.x, at.y);
+        if (dir) void clickMap(dir);
+      },
+      // Right-click takes back a tool's last click, or lets go of the tool, or the selection.
+      onCancel() {
+        const tool = mapTool.value;
+        const back = tool && toolBack(tool);
+        if (back) mapTool.value = back;
+        else if (tool) leaveTool();
+        else selection.value = null;
+      },
       onCamera(s) {
         const h = heading(s);
         const shown = compass.value;
@@ -62,8 +77,9 @@ export function MapCanvas({ flags }: { flags: DebugFlags }) {
       },
       onMode(mode) {
         viewMode.value = mode;
-        // What was picked in one view is not in sight in the other.
+        // What was picked in one view is not in sight in the other, and tools work on the Moon.
         selection.value = null;
+        mapTool.value = null;
       },
       onSystem: (gauge, au) => (systemReading.value = { gauge, au }),
       onGesture(kind) {
@@ -80,6 +96,10 @@ export function MapCanvas({ flags }: { flags: DebugFlags }) {
       if (world.value) r.setWorld(world.value);
     });
     const stopFilter = effect(() => r.setFilter(mapFilter.value));
+    const stopTool = effect(() => {
+      const [tool, w] = [mapTool.value, world.value];
+      r.setTool(tool && w ? toolPreview(tool, w) : null);
+    });
     const stopUi = effect(() => {
       if (ui.value) r.setUi(ui.value);
     });
@@ -105,6 +125,7 @@ export function MapCanvas({ flags }: { flags: DebugFlags }) {
     return () => {
       stopWorld();
       stopFilter();
+      stopTool();
       stopUi();
       stopMotion();
       stopSpin();
@@ -119,7 +140,7 @@ export function MapCanvas({ flags }: { flags: DebugFlags }) {
     <canvas
       key={`${seed ?? 'none'}-${reduced}-${quality}`}
       ref={canvas}
-      class="map"
+      class={mapTool.value ? 'map tool' : 'map'}
       data-testid="map-canvas"
       aria-label="Map of your operations"
     />

@@ -1,5 +1,6 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect } from 'preact/hooks';
+import { mapTool } from '../../client/mapTool';
 import { selection, ui, uiScale, viewMode } from '../../client/store';
 import type { DebugFlags } from '../../worker/protocol';
 import { CompanionBubble } from '../companion/CompanionBubble';
@@ -26,6 +27,7 @@ import { MapFilters } from './MapFilters';
 import { SceneMarks } from './SceneMarks';
 import { TabRail } from './TabRail';
 import { activeTab, TABS, toggleTab, type TabId } from './tabs';
+import { leaveTool, ToolBar } from './ToolBar';
 import { TopBar } from './TopBar';
 import { Tooltip } from './Tooltip';
 import { setClock, togglePause } from './ClockControls';
@@ -68,6 +70,10 @@ function useShortcuts() {
         togglePause();
       } else if (speed) setClock(false, speed);
       else if (e.key === 'Escape') {
+        if (mapTool.value) {
+          leaveTool();
+          return;
+        }
         activeTab.value = null;
         alertsOpen.value = false;
         selection.value = null;
@@ -132,7 +138,7 @@ export function Shell({ flags }: { flags: DebugFlags }) {
             <TabRail />
             <DepthGauge />
             <TabPanel />
-            <ContextPanel />
+            {mapTool.value ? <ToolBar /> : <ContextPanel />}
             <AlertsList />
             <CompanionBubble />
             <NewsTicker />

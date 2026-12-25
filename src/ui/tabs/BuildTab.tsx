@@ -31,6 +31,7 @@ import {
   OpenAuction,
   timeLeft,
 } from '../components/AuctionPanel';
+import { BeltTools } from '../components/BeltTools';
 import { ErrorText, useCommand } from '../components/command';
 import { GarageHaulers, Haulage } from '../components/Haulage';
 import { Confirm, Offer, readyIn, type Means } from '../components/Offer';
@@ -173,7 +174,14 @@ function PlotOptions(props: { plot: Plot; name: string; means: Means; run: Run }
   );
 }
 
-function BuildingManager(props: { b: Built; snap: UiSnapshot; means: Means; run: Run }) {
+function BuildingManager(props: {
+  b: Built;
+  snap: UiSnapshot;
+  w: WorldView;
+  names: Map<number, string>;
+  means: Means;
+  run: Run;
+}) {
   const { b, snap, means, run } = props;
   const live = snap.buildings.find((x) => x.id === b.id);
   const k = snap.buildFactor;
@@ -237,6 +245,7 @@ function BuildingManager(props: { b: Built; snap: UiSnapshot; means: Means; run:
           </select>
         </label>
       )}
+      <BeltTools key={b.id} {...props} />
       {b.type === 'roverGarage' && status !== 'constructing' && (
         <GarageHaulers garage={b} snap={snap} means={means} run={run} />
       )}
@@ -341,16 +350,19 @@ export function BuildTab() {
   const plots = w.plots
     .filter((p) => p.sectionId === sectionId)
     .sort((a, b) => PLOT_ORDER[a.kind] - PLOT_ORDER[b.kind] || a.id - b.id);
+  const names = namePlots(plots);
   const { plot, building } = focusOf(pick, w);
   let focus = <p>Pick a plot to see what you can build there.</p>;
   if (means && building) {
-    focus = <BuildingManager b={building} snap={snap} means={means} run={run} />;
+    focus = (
+      <BuildingManager b={building} snap={snap} w={w} names={names} means={means} run={run} />
+    );
   } else if (means && plot) {
     focus = (
       <PlotOptions
         key={plot.id}
         plot={plot}
-        name={namePlots(plots).get(plot.id) ?? PLOT_KIND_NAMES[plot.kind]}
+        name={names.get(plot.id) ?? PLOT_KIND_NAMES[plot.kind]}
         means={means}
         run={run}
       />

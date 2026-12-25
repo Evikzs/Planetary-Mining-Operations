@@ -1,4 +1,5 @@
 import { BufferGeometry, Float32BufferAttribute, Uint32BufferAttribute } from 'three';
+import type { Terrain } from '../../shared/terrain';
 import { cross, normalize, scale, sub, add, type Vec3 } from '../../shared/vec3';
 import type { WorldView } from '../../sim/views';
 
@@ -29,6 +30,23 @@ export function ribbonGeometry(points: Vec3[], normals: Vec3[], width: number): 
     indices.set([l, l + 2, r, r, l + 2, r + 2], i * 6);
   }
   return { positions, normals: outNormals, indices };
+}
+
+/** A strip along a line over the Moon, each edge set `lift` above the ground beneath it. */
+export function drapedRibbon(
+  dirs: Vec3[],
+  width: number,
+  terrain: Terrain,
+  radius: number,
+  lift: number,
+): Ribbon {
+  const at = (d: Vec3): Vec3 => scale(d, radius + terrain.height(d) + lift);
+  const r = ribbonGeometry(dirs.map(at), dirs, width);
+  for (let k = 0; k < r.positions.length; k += 3) {
+    const d = normalize([r.positions[k]!, r.positions[k + 1]!, r.positions[k + 2]!]);
+    r.positions.set(at(d), k);
+  }
+  return r;
 }
 
 /** Many strips as one geometry. */

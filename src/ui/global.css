@@ -100,6 +100,10 @@ h3 {
   touch-action: none;
 }
 
+.map.tool {
+  cursor: crosshair;
+}
+
 /* Every panel and control, scaled by the interface size; the map stays outside it. */
 .hud {
   position: fixed;
@@ -1066,6 +1070,41 @@ h3 {
 
 .shell[data-panel='wide'] .speech {
   background: var(--pit);
+}
+
+/* A tool in hand: its bar stands over the middle of the map, never over the depth gauge. */
+.tool-bar {
+  position: absolute;
+  top: 84px;
+  left: max(250px, 50% - 284px);
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: min(640px, 100% - 266px);
+  padding: 10px 14px 12px 18px;
+}
+
+.tool-bar > div {
+  flex: 1;
+}
+
+.tool-bar h2 {
+  font-size: 21px;
+}
+
+.tool-bar p:not(:empty) {
+  margin: 0;
+}
+
+.tool-bar .action {
+  width: auto;
+  flex: none;
+  margin: 0;
+}
+
+.shell:has(.tool-bar) :is(.map-filters, .map-legend) {
+  display: none;
 }
 
 /* The depth gauge: a borehole log. Each rock layer is one scale of the view. */

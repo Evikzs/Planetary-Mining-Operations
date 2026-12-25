@@ -1,6 +1,6 @@
 import { createCameraState, rotate, type GlobeCameraState } from '../render/camera/globeCamera';
 import type { MapPick, RenderStats } from '../render/renderer';
-import { fromLatLon } from '../shared/vec3';
+import { fromLatLon, type Vec3 } from '../shared/vec3';
 import type { Command, CommandResult } from '../sim/commands';
 import type { UiSnapshot, WorldView } from '../sim/views';
 import type { SimClient } from './simClient';
@@ -18,8 +18,9 @@ export interface TestApi {
   camera(): GlobeCameraState | null;
   /** Degrees; heading clockwise from north. A heading of 0 locks north. */
   setCamera(lat: number, lon: number, alt: number, heading: number): void;
-  /** Where a plot's pick sphere shows on screen, in CSS pixels; null when out of sight. */
-  project(plotId: number): { x: number; y: number } | null;
+  /** Where a plot's pick sphere, or a point of the ground, shows on screen, in CSS pixels; null
+   * when out of sight. */
+  project(at: number | Vec3): { x: number; y: number } | null;
   /** Where a thing of the map shows on screen, in CSS pixels; null when out of sight. */
   locate(pick: MapPick): { x: number; y: number } | null;
   /** Selects as a click on the map would. */
@@ -47,8 +48,9 @@ export function installTestApi(client: SimClient): void {
       const s = createCameraState(fromLatLon(rad(lat), rad(lon)), alt);
       gameRenderer.value?.setCamera(heading ? rotate(s, rad(heading)) : s);
     },
-    project(plotId) {
-      const plot = world.value?.plots.find((p) => p.id === plotId);
+    project(at) {
+      if (typeof at !== 'number') return gameRenderer.value?.project(at) ?? null;
+      const plot = world.value?.plots.find((p) => p.id === at);
       return (plot && gameRenderer.value?.project(plot.dir, 0.2)) ?? null;
     },
     locate: (pick) => gameRenderer.value?.screenBox(pick) ?? null,

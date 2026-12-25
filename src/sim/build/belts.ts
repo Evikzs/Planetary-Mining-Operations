@@ -1,4 +1,4 @@
-import { BELT_CAPACITY_TPH, DIRECT_BELT, levelOutput, MAX_WAYPOINTS } from '../../data/balance';
+import { BELT_CAPACITY_TPH, directBeltCost, levelOutput, MAX_WAYPOINTS } from '../../data/balance';
 import { RECIPES } from '../../data/buildings';
 import type { GoodId } from '../../data/goods';
 import { BELT_SPEED } from '../../shared/scale';
@@ -197,10 +197,7 @@ export function buildDirectBelt(
   if (!directTargets(state, b).includes(target.id)) return fail('NO_BELT_MATCH');
   const { length } = beltPath(state, { ...cmd, sectionId: b.sectionId });
   const { depot } = sectionState(state, b.sectionId)!;
-  const cost = {
-    cents: DIRECT_BELT.cents,
-    materials: { steel: (DIRECT_BELT.steelKgPerUnit * length) / 1000 },
-  };
+  const cost = directBeltCost(length);
   const short = shortFor(state, actor, depot, cost);
   if (short) return fail(short);
   const spent = pay(state, actor, depot, cost);

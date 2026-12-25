@@ -7,7 +7,6 @@ import {
   PerspectiveCamera,
   Raycaster,
   Scene,
-  Sphere,
   Vector2,
   Vector3,
   WebGLRenderer,
@@ -43,10 +42,11 @@ import { BuildingLayer } from './world/buildingLayer';
 import { HaulLayer } from './world/haulLayer';
 import { createSceneUniforms, glowTexture } from './world/kit';
 import { LightLayer } from './world/lightLayer';
-import { PlotPicker } from './world/picking';
+import { groundHit, PlotPicker } from './world/picking';
 import { PlotLayer } from './world/plotLayer';
 import { RoadLayer } from './world/roadLayer';
 import { RoverLayer } from './world/roverLayer';
+import { ToolLayer, type ToolPreview } from './world/toolLayer';
 import { TrafficLayer } from './world/trafficLayer';
 import { WalkerLayer } from './world/walkerLayer';
 
@@ -78,6 +78,10 @@ export interface GameRenderer {
   freezeAt(gameTime: number | null): void;
   project(dir: Vec3, lift?: number): { x: number; y: number } | null;
   pick(x: number, y: number): MapPick | null;
+  /** The ground at a point of the canvas, as a direction; null in the sky. */
+  ground(x: number, y: number): Vec3 | null;
+  /** Draws what a map tool would do; null when the player has none in hand. */
+  setTool(preview: ToolPreview | null): void;
   /** Where a picked thing shows, in CSS pixels, and how large: for the corner marks round it. */
   screenBox(pick: MapPick): { x: number; y: number; size: number } | null;
   stats(): RenderStats;
@@ -108,8 +112,8 @@ export interface RendererOptions {
   quality: Quality;
   /** Keeps the pixel ratio still, so frozen screenshots do not depend on frame speed. */
   fixedPixelRatio?: boolean;
-  /** A click on the map, with what it hit. */
-  onPick?(pick: MapPick | null): void;
+  /** A click on the map, with what it hit and where on the canvas. */
+  onPick?(pick: MapPick | null, at: { x: number; y: number }): void;
   /** A right-click on the map that did not drag. */
   onCancel?(): void;
   /** The camera moved, turned, zoomed or changed lock north. */
@@ -211,6 +215,7 @@ export function createRenderer(canvas: HTMLCanvasElement, opts: RendererOptions)
   const walkers = new WalkerLayer(scene, terrain, radius, u, opts.reducedMotion);
   const traffic = new TrafficLayer(scene, terrain, radius);
   const lights = new LightLayer(scene, terrain, radius, u, glow, opts.reducedMotion);
+  const tool = new ToolLayer(scene, terrain, radius);
   layers.push(
     { update: (time, _cam, view) => rovers.update(time, view), dispose: () => rovers.dispose() },
     { update: (time, _cam, view) => haulers.update(time, view), dispose: () => haulers.dispose() },
@@ -223,6 +228,7 @@ export function createRenderer(canvas: HTMLCanvasElement, opts: RendererOptions)
     { update: (_time, _cam, view) => plots.update(view), dispose: () => plots.dispose() },
     { update: (_time, _cam, view) => lights.update(view), dispose: () => lights.dispose() },
     { update: () => undefined, dispose: () => picker.dispose() },
+    { update: () => undefined, dispose: () => tool.dispose() },
   );
 
   // The clock is local solar time at the player's hub; before founding, at longitude 0.
@@ -279,7 +285,7 @@ export function createRenderer(canvas: HTMLCanvasElement, opts: RendererOptions)
   const controller = createCameraController(canvas, createCameraState(START_DIR, START_ALTITUDE), {
     radius,
     reducedMotion: opts.reducedMotion,
-    onTap: (x, y) => opts.onPick?.(pick(x, y)),
+    onTap: (x, y) => opts.onPick?.(pick(x, y), { x, y }),
     onCancel: () => opts.onCancel?.(),
     onGesture: (kind) => {
       flight = null; // the player takes the camera back
@@ -438,7 +444,7 @@ export function createRenderer(canvas: HTMLCanvasElement, opts: RendererOptions)
     if (!drag || drag.id !== e.pointerId || drag.moved > 4 || e.type !== 'pointerup') return;
     const p = local(e);
     pickedBody = system.pick(p.x, p.y);
-    opts.onPick?.(pickedBody === null ? null : { kind: 'body', id: pickedBody });
+    opts.onPick?.(pickedBody === null ? null : { kind: 'body', id: pickedBody }, p);
     const now = performance.now();
     if (pickedBody === LUNA && now - lastTap < 320) system.dive();
     lastTap = now;
@@ -542,7 +548,6 @@ export function createRenderer(canvas: HTMLCanvasElement, opts: RendererOptions)
   const point = new Vector3();
   const spot = new Vector3();
   const raycaster = new Raycaster();
-  const surface = new Sphere(new Vector3(), radius);
 
   /** Where a world point shows on the canvas, in CSS pixels; null when out of sight. */
   function screenOf(at: Vector3): { x: number; y: number } | null {
@@ -551,6 +556,18 @@ export function createRenderer(canvas: HTMLCanvasElement, opts: RendererOptions)
     point.copy(at).project(camera);
     if (point.z > 1) return null;
     return { x: ((point.x + 1) / 2) * width, y: ((1 - point.y) / 2) * height };
+  }
+
+  /** Points the raycaster at a point of the canvas. */
+  function aim(x: number, y: number): void {
+    raycaster.setFromCamera(new Vector2((x / width) * 2 - 1, 1 - (y / height) * 2), camera);
+  }
+
+  function ground(x: number, y: number): Vec3 | null {
+    if (width === 0 || height === 0) return null;
+    aim(x, y);
+    const { origin, direction } = raycaster.ray;
+    return groundHit(terrain, radius, origin.toArray(), direction.toArray());
   }
 
   function pick(x: number, y: number): MapPick | null {
@@ -563,12 +580,11 @@ export function createRenderer(canvas: HTMLCanvasElement, opts: RendererOptions)
     if (bus !== null) return { kind: 'rover', id: bus };
     const hauler = haulers.nearest(distance, MOVER_REACH_PX);
     if (hauler !== null) return { kind: 'hauler', id: hauler };
-    raycaster.setFromCamera(new Vector2((x / width) * 2 - 1, 1 - (y / height) * 2), camera);
+    aim(x, y);
     const onPlot = picker.pick(raycaster);
     if (onPlot) return onPlot;
-    const hit = raycaster.ray.intersectSphere(surface, new Vector3());
-    if (!hit) return null;
-    const section = world.sections[sectionAt(world.sections, normalize([hit.x, hit.y, hit.z]))];
+    const dir = ground(x, y);
+    const section = dir && world.sections[sectionAt(world.sections, dir)];
     return section ? { kind: 'section', id: section.id } : null;
   }
 
@@ -619,6 +635,8 @@ export function createRenderer(canvas: HTMLCanvasElement, opts: RendererOptions)
       return screenOf(spot.set(dir[0] * r, dir[1] * r, dir[2] * r));
     },
     pick,
+    ground,
+    setTool: (preview) => tool.set(preview),
     screenBox(p) {
       if (!world || p.kind === 'section' || p.kind === 'body') return null;
       let base: Vector3;
