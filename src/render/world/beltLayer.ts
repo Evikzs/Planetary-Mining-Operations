@@ -126,11 +126,11 @@ totalEmissiveRadiance += vColor * .55;
       if (!ids.has(id)) changed = this.belts.delete(id);
     }
     for (const b of w.belts) {
-      if (this.belts.has(b.id)) continue;
+      if (this.belts.get(b.id)?.length === b.length) continue;
       this.belts.set(b.id, this.shape(b.points, b.length));
       changed = true;
     }
-    // The world view is resent on any change; the belts rebuild only when one comes or goes.
+    // The world view is resent on any change; the belts rebuild only when a line does.
     if (changed || !this.segments) this.rebuild();
   }
 

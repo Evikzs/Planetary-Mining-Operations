@@ -78,7 +78,11 @@ export type Command =
   | { t: 'deleteRoute'; routeId: number }
   | { t: 'assignHauler'; haulerId: number; routeId: number | null }
   | { t: 'buildRoad'; sectionId: number; from: Vec3; to: Vec3 }
-  | { t: 'removeRoad'; sectionId: number; at: Vec3 };
+  | { t: 'removeRoad'; sectionId: number; at: Vec3 }
+  /** An empty list leads the belt straight again. */
+  | { t: 'rerouteBelt'; beltId: number; waypoints: Vec3[] }
+  | { t: 'buildDirectBelt'; buildingId: number; targetId: number }
+  | { t: 'removeDirectBelt'; beltId: number };
 
 export type CommandError =
   | 'ALREADY_FOUNDED'
@@ -127,7 +131,9 @@ export type CommandError =
   | 'OUTSIDE_SECTION'
   | 'ROAD_NOT_JOINED'
   | 'ROAD_IN_USE'
-  | 'NO_ROAD_HERE';
+  | 'NO_ROAD_HERE'
+  | 'NO_BELT_MATCH'
+  | 'TOO_MANY_POINTS';
 
 export type CommandResult = { ok: true } | { ok: false; error: CommandError };
 

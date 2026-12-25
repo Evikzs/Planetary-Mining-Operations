@@ -132,6 +132,12 @@ export const TRAINING = {
 /** What the road tool takes for each new grid cell, a quarter of a unit. */
 export const ROAD_CENTS_PER_CELL = 7_500;
 
+/** A belt from one building straight to another; steel for each unit of its length. */
+export const DIRECT_BELT = { cents: 200_000, steelKgPerUnit: 200 } as const;
+
+/** Points a belt can be led past. */
+export const MAX_WAYPOINTS = 4;
+
 /** Haul roads between sections, and what runs on them. Speeds are in bus speeds. */
 export const HAUL = {
   roadCentsPerUnit: 30_000,

@@ -13,6 +13,7 @@ import { GOOD_IDS, type GoodId } from '../data/goods';
 import type { Trip } from '../shared/trips';
 import type { Vec3 } from '../shared/vec3';
 import type { Alert } from './alerts';
+import { directTargets, takers, type Belt } from './build/belts';
 import { productionRateTph } from './build/production';
 import { storageCapKg } from './build/sections';
 import { formatGameDate, shiftAt } from './clock';
@@ -233,6 +234,10 @@ export interface UiSnapshot {
     outputTph: Partial<Record<GoodId, number>>;
     recipeId: RecipeId | null;
     priority: Priority;
+    /** Its belt to the depot, and those straight to other buildings. */
+    belts: { id: number; targetId: number | null; waypoints: number }[];
+    /** Buildings a new direct belt could feed. */
+    beltTargets: number[];
   }[];
   market: {
     goodId: GoodId;
@@ -327,7 +332,10 @@ export function worldSignature(state: GameState): string {
       b.level,
       b.status === 'constructing' || b.status === 'upgrading' ? b.status : 'built',
     ]),
+    // A direct belt has a new id; a belt with a new line keeps its own.
     state.belts.length,
+    state.belts.at(-1)?.id,
+    state.belts.flatMap((b) => (b.waypoints ? [b.id, b.waypoints] : [])),
     state.haulRoads.map((r) => [r.id, r.progress === 1]),
     state.clientAssets.length,
   ]);
@@ -498,9 +506,10 @@ export function buildUiSnapshot(state: GameState): UiSnapshot {
   const heads = new Uint32Array(state.nextId);
   // Workers by workplace, shift and skill.
   const shift = shiftAt(state.tick);
-  const tally = new Uint32Array(state.nextId * 3 * SKILLS.length);
+  const skills = SKILLS.length;
+  const tally = new Uint32Array(state.nextId * 3 * skills);
   const slotOf = (buildingId: number, onShift: number, skillCode: number) =>
-    (buildingId * 3 + onShift) * SKILLS.length + skillCode;
+    (buildingId * 3 + onShift) * skills + skillCode;
   let employed = 0;
   let total = 0;
   // The player sees its own people, buildings, orders and contracts; rivals reach it as news.
@@ -533,6 +542,9 @@ export function buildUiSnapshot(state: GameState): UiSnapshot {
     residents.set(b.sectionId, (residents.get(b.sectionId) ?? 0) + heads[b.id]!);
   }
   const factor = new Map(state.sections.map((s) => [s.id, s.power.factor]));
+  const beltsOf = new Map(state.buildings.map((b): [number, Belt[]] => [b.id, []]));
+  for (const belt of state.belts) beltsOf.get(belt.buildingId)!.push(belt);
+  const by = takers(state);
   const crewOf = (b: Building): UiSnapshot['buildings'][number]['jobs'] => {
     const slots = slotsPerShift(state, b);
     const jobs: UiSnapshot['buildings'][number]['jobs'] = {};
@@ -569,6 +581,8 @@ export function buildUiSnapshot(state: GameState): UiSnapshot {
     buildings: state.buildings
       .filter((b) => !isSite(b) && owners.get(b.id) === PLAYER)
       .map((b) => {
+        const belts = beltsOf.get(b.id)!;
+        const outputTph = productionRateTph(state, b);
         return {
           id: b.id,
           type: b.type,
@@ -581,9 +595,15 @@ export function buildUiSnapshot(state: GameState): UiSnapshot {
           jobs: crewOf(b),
           input: { ...b.input },
           output: { ...b.output },
-          outputTph: productionRateTph(state, b),
+          outputTph,
           recipeId: b.recipeId,
           priority: b.priority,
+          belts: belts.map(({ id, targetId, waypoints }) => ({
+            id,
+            targetId: targetId ?? null,
+            waypoints: waypoints?.length ?? 0,
+          })),
+          beltTargets: directTargets(state, b, Object.keys(outputTph), by, belts),
         };
       }),
     market: GOOD_IDS.map((goodId) => {

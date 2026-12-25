@@ -19,9 +19,8 @@ import { modifiersOf } from '../research/modifiers';
 /** Job slots per shift at the building's level, and in a garage a pilot for each hauler. */
 export function slotsPerShift(state: GameState, b: Building): Partial<Record<Skill, number>> {
   const slots: Partial<Record<Skill, number>> = {};
-  for (const [skill, n] of Object.entries(b.jobs ?? BUILDINGS[b.type].jobs) as [Skill, number][]) {
-    slots[skill] = levelJobs(b.level, n);
-  }
+  const jobs = b.jobs ?? BUILDINGS[b.type].jobs;
+  for (const skill in jobs) slots[skill as Skill] = levelJobs(b.level, jobs[skill as Skill]!);
   if (b.type === 'roverGarage') {
     const haulers = state.haulers.filter((h) => h.garageId === b.id).length;
     if (haulers) slots.pilot = haulers;
@@ -116,9 +115,11 @@ export function staffing(state: GameState, building: Building): number {
   const crew = crews(state).get(building.id);
   let need = 0;
   let have = 0;
-  for (const [skill, n] of Object.entries(slotsPerShift(state, building)) as [Skill, number][]) {
+  const slots = slotsPerShift(state, building);
+  for (const skill in slots) {
+    const n = slots[skill as Skill]!;
     need += n;
-    have += Math.min(crew?.bySkill[skill] ?? 0, n);
+    have += Math.min(crew?.bySkill[skill as Skill] ?? 0, n);
   }
   return need === 0 ? 1 : have / need;
 }

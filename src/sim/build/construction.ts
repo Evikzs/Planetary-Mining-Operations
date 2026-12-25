@@ -10,7 +10,7 @@ import { evictResidents } from '../people/housing';
 import { releaseWorkers } from '../people/jobs';
 import { worldOf } from '../world/luna';
 import { connectToNetwork } from '../world/roads';
-import { createBelt, removeBelt, returnInputs } from './belts';
+import { createBelt, removeBelts, returnInputs } from './belts';
 import { pay, shortFor } from './cost';
 import { addBuilding, gridFor, sectionState } from './sections';
 import { cashIn, recognize } from '../finance/books';
@@ -116,7 +116,7 @@ export function demolish(
   if (!('id' in b)) return b;
   if (b.type === 'depot' || b.type === 'contractSite') return fail('CANNOT_DEMOLISH');
   flushBuffers(state, b);
-  removeBelt(state, b);
+  removeBelts(state, b);
   releaseWorkers(state, b.id);
   const left = evictResidents(state, b);
   if (left > 0) state.pendingEvents.push({ t: 'emigration', count: left, companyId: actor });

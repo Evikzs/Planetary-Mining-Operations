@@ -54,6 +54,8 @@ describe('copy', () => {
       ROAD_NOT_JOINED: 'This road would join no other. Start or end it on a road.',
       ROAD_IN_USE: 'A building would lose its way to the hub.',
       NO_ROAD_HERE: 'There is no road here.',
+      NO_BELT_MATCH: 'That building takes nothing this one makes, or a belt joins them already.',
+      TOO_MANY_POINTS: 'A belt passes four points at most.',
     });
   });
 

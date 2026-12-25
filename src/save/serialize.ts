@@ -4,7 +4,7 @@ import { openBooks } from '../sim/finance/books';
 import { freshCredit } from '../sim/finance/credit';
 import { listCompany } from '../sim/finance/shares';
 import { ensureRivals } from '../sim/rivals/founding';
-import { beltPoints } from '../sim/build/belts';
+import { beltPath } from '../sim/build/belts';
 import { gridFor } from '../sim/build/sections';
 import { polylinePoints, type Polyline } from '../sim/world/roads';
 import type { Vec3 } from '../shared/vec3';
@@ -155,8 +155,7 @@ function rebuildDerived(state: GameState): void {
     }
   }
   for (const b of state.belts) {
-    const building = state.buildings.find((x) => x.id === b.buildingId);
-    if (!b.points && building) b.points = beltPoints(state, building).points;
+    b.points ??= beltPath(state, b).points;
   }
   for (const t of state.trips) {
     if (!t.points && t.originPlotId !== undefined) {

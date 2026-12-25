@@ -1,4 +1,4 @@
-import { beltsSystem } from './build/belts';
+import { beltsSystem, buildDirectBelt, removeDirectBelt, rerouteBelt } from './build/belts';
 import {
   build,
   constructionSystem,
@@ -226,6 +226,12 @@ export function applyCommand(
       return buildRoad(state, cmd, actor);
     case 'removeRoad':
       return removeRoad(state, cmd, actor);
+    case 'rerouteBelt':
+      return rerouteBelt(state, cmd, actor);
+    case 'buildDirectBelt':
+      return buildDirectBelt(state, cmd, actor);
+    case 'removeDirectBelt':
+      return removeDirectBelt(state, cmd.beltId, actor);
     case 'setWageLevel': {
       const company = activeCompany(state, actor);
       if (!company) return fail('NOT_FOUNDED');

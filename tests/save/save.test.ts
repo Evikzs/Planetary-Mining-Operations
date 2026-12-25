@@ -16,6 +16,14 @@ import v3fixture from '../fixtures/saves/v3-rivals.json';
 import { SKILLS } from '../../src/data/buildings';
 import { freshResearch } from '../../src/sim/research/state';
 import { checkInvariants } from '../../src/sim/invariants';
+import { hubDir, sectionState } from '../../src/sim/build/sections';
+import type { Command } from '../../src/sim/commands';
+import { PLAYER } from '../../src/sim/companies';
+import { openBooks } from '../../src/sim/finance/books';
+import type { Building } from '../../src/sim/state';
+import { worldOf } from '../../src/sim/world/luna';
+import { localToDir, tangentBasis } from '../../src/shared/vec3';
+import { founded, haulRoad, HOME, place, run, staff, takeSection } from '../helpers/game';
 
 function foundedState(ticks = 200) {
   const s = createGame(42, { rivals: false });
@@ -49,6 +57,54 @@ describe('save files', () => {
     expect(lines.every((l) => !('points' in l))).toBe(true);
     expect(hashState(deserializeState(saved))).toBe(hashState(s));
   }, 60_000);
+
+  it('a save in mid-haul, mid-course and mid-belt goes on with the same hash', () => {
+    const s = founded();
+    const next = takeSection(s);
+    haulRoad(s, HOME, next);
+    for (let i = 0; i < 3; i++) staff(s, place(s, 'solarArray'));
+    const [mine, smelter, centre] = (['mine', 'smelter', 'trainingCentre'] as const).map((type) =>
+      place(s, type),
+    ) as [Building, Building, Building];
+    Object.assign(sectionState(s, HOME)!.depot, { machinery: 20_000, steel: 90_000 });
+    openBooks(s, PLAYER);
+    const garage = s.buildings.find((b) => b.type === 'roverGarage')!;
+    const send = (cmd: Command) => expect(applyCommand(s, cmd)).toEqual({ ok: true });
+    send({ t: 'buyHauler', garageId: garage.id, kind: 'rover' });
+    for (const b of [mine, smelter, centre, garage]) staff(s, b);
+    const pupil = s.people.job.indexOf(mine.id);
+    const hub = hubDir(s, HOME);
+    const way = localToDir(hub, tangentBasis(hub), -5, 6, worldOf(s).radius);
+    send({ t: 'train', workerIds: [s.people.id[pupil]!], to: 'level' });
+    send({ t: 'rerouteBelt', beltId: mine.beltId!, waypoints: [way] });
+    send({ t: 'buildDirectBelt', buildingId: mine.id, targetId: smelter.id });
+    const rule = { kind: 'above', kg: 0 } as const;
+    send({ t: 'setRoute', routeId: null, goodId: 'steel', from: HOME, to: next, rule });
+    const [hauler, route] = [s.haulers[0]!, s.haulRoutes[0]!];
+    send({ t: 'assignHauler', haulerId: hauler.id, routeId: route.id });
+    mine.output = { ilmenite: 9000 };
+    openBooks(s, PLAYER);
+    run(s, 7);
+
+    // Everything is under way.
+    expect(hauler.run).toMatchObject({ goodId: 'steel' });
+    expect(s.training[0]).toMatchObject({ centreId: centre.id });
+    const [direct, depotBelt] = [s.belts.at(-1)!, s.belts.find((b) => b.id === mine.beltId)!];
+    expect(direct.out.batches.length).toBeGreaterThan(3);
+    expect(depotBelt.out.batches.length).toBeGreaterThan(3);
+    const saved = JSON.parse(JSON.stringify(toSaveFile(s, 0))) as SaveFile;
+    const loaded = fromSaveFile(saved);
+    if (!loaded.ok) throw new Error(loaded.error);
+    expect(hashState(loaded.state)).toBe(hashState(s));
+    for (const game of [s, loaded.state]) {
+      run(game, 53 - (game.tick % 60) + 60);
+      while (game.tick % 60 > 0) run(game, 1);
+      run(game, 40, 'coarse');
+      run(game, 200);
+      expect(checkInvariants(game)).toEqual([]);
+    }
+    expect(hashState(loaded.state)).toBe(hashState(s));
+  });
 
   it('round-trips through a save file', () => {
     const s = foundedState();
