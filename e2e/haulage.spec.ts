@@ -4,6 +4,11 @@ import { bidOnNeighbour, buildInDemo, buyGoods, gotoGame } from './helpers';
 test('build a haul road and run a route', async ({ page }) => {
   await gotoGame(page, { scene: 'demo', timescale: '600' });
   await expect.poll(() => page.evaluate(() => window.__pmo.ui() !== null)).toBe(true);
+  // Wages run on while a slow machine clicks.
+  const loan = await page.evaluate(() =>
+    window.__pmo.send({ t: 'takeLoan', amountCents: 10_000_000, months: 12 }),
+  );
+  expect(loan).toEqual({ ok: true });
   // A pilot needs a free bed: the demo's are all taken.
   await buildInDemo(page, ['crewQuarters']);
   await buyGoods(page, 'sinteredConcrete', 60_000);

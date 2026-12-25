@@ -78,7 +78,7 @@ test('hovering a rail button shows its tooltip with the key', async ({ page }) =
   await foundCompany(page);
   await page.getByTestId('tab-rail').getByRole('button', { name: 'Finance' }).hover();
   await expect(page.getByRole('tooltip')).toHaveText('Finance (F)');
-  await page.mouse.move(5, 500);
+  await page.mouse.move(640, 360);
   await expect(page.getByRole('tooltip')).toBeHidden();
 });
 
