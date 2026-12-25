@@ -1,4 +1,12 @@
-import { levelOutput, NEEDS_KG_PER_DAY, scaledCost, upgradeCost } from '../src/data/balance';
+import {
+  CARE,
+  HAUL,
+  levelOutput,
+  MORALE,
+  NEEDS_KG_PER_DAY,
+  scaledCost,
+  upgradeCost,
+} from '../src/data/balance';
 import { AUCTION } from '../src/data/auctions';
 import {
   BUILDINGS,
@@ -9,7 +17,9 @@ import {
 } from '../src/data/buildings';
 import { MIN_LOAN_CENTS } from '../src/data/finance';
 import { GOOD_IDS, GOODS, type GoodId } from '../src/data/goods';
+import type { NodeId } from '../src/data/research';
 import { lotSection, minBidCents } from '../src/sim/auctions';
+import { nominalOutputTph } from '../src/sim/build/buffers';
 import { plotOccupied } from '../src/sim/build/construction';
 import type { Command } from '../src/sim/commands';
 import { cashAccount, PLAYER, playerCompany, type CompanyId } from '../src/sim/companies';
@@ -17,12 +27,18 @@ import { maxActive } from '../src/sim/contracts/rewards';
 import { applyCommand, createGame, step } from '../src/sim/engine';
 import { assets, liabilities } from '../src/sim/finance/books';
 import { loansOf } from '../src/sim/finance/credit';
+import { haulRoadCost, roadBetween } from '../src/sim/haul/roads';
 import { balance } from '../src/sim/ledger';
+import { CARE_NEEDS } from '../src/sim/people/care';
 import { housingCapacity, residentsBySection } from '../src/sim/people/housing';
 import { jobsLacking, labourBySection, staffing } from '../src/sim/people/jobs';
+import { targetMorale } from '../src/sim/people/morale';
+import { ALL_MET } from '../src/sim/people/needs';
+import { SKILL_OF } from '../src/sim/people/store';
 import { modifiersOf } from '../src/sim/research/modifiers';
+import { nodeStatus } from '../src/sim/research/research';
 import { headroomCents, sectionValueCents } from '../src/sim/rivals/valuation';
-import type { Building, GameState, SectionState } from '../src/sim/state';
+import { busy, type Building, type GameState, type SectionState } from '../src/sim/state';
 import { worldOf } from '../src/sim/world/luna';
 import type { Plot, RawGoodId } from '../src/sim/world/types';
 
@@ -38,6 +54,7 @@ const BUILD_ORDER: Plan[] = [
   { type: 'waterPlant' },
   { type: 'crewQuarters' },
   { type: 'smelter', recipeId: 'steel' },
+  { type: 'researchLab' },
   { type: 'solarArray' },
   { type: 'hydroponicsFarm' },
   { type: 'chemicalRefinery', recipeId: 'fertiliser' },
@@ -47,6 +64,8 @@ const BUILD_ORDER: Plan[] = [
 ];
 /** Land waits until this much of the build order stands. */
 const BUILT_BEFORE_LAND = 5;
+/** The shortest way to a patent, then what helps its own drills and smelter. */
+const RESEARCH_ORDER: NodeId[] = ['X1', 'X4', 'P2', 'P1', 'S1', 'P3', 'L2', 'X3', 'P5', 'X6'];
 
 const NEEDS: [GoodId, number][] = [
   ['oxygen', NEEDS_KG_PER_DAY.oxygen],
@@ -121,8 +140,14 @@ const freePlot = (s: GameState, sectionId: number, fits: (p: Plot) => boolean) =
   worldOf(s).plots.find((p) => p.sectionId === sectionId && fits(p) && !plotOccupied(s, p.id));
 
 /** A command once its cost is at hand; until then buys of the goods it lacks, or a loan. */
-function pay(s: GameState, sec: SectionState, base: BuildingDef['cost'], cmd: Command): Command[] {
-  const cost = scaledCost(base, modifiersOf(s, PLAYER).build);
+function pay(
+  s: GameState,
+  sec: SectionState,
+  base: BuildingDef['cost'],
+  cmd: Command,
+  factor = modifiersOf(s, PLAYER).build,
+): Command[] {
+  const cost = scaledCost(base, factor);
   const missing = (Object.entries(cost.materials) as [GoodId, number][])
     .map(([g, t]) => [g, t * 1000 - stock(sec, g)] as const)
     .filter(([, kg]) => kg > 0);
@@ -148,25 +173,37 @@ function more(s: GameState, sec: SectionState, type: BuildingTypeId): Command[] 
 }
 
 /**
- * The next building. Homes come first when jobs want skills nobody brought and every bed is taken;
+ * The next building. Homes come first when jobs want skills nobody brought and every bed is taken,
+ * then a clinic and a recreation centre where a section has too many residents to do without;
  * otherwise the build order, but no new jobs nobody could take.
  */
 function develop(s: GameState): Command[] {
   const mine = myBuildings(s);
   const labour = labourBySection(s);
   const residents = residentsBySection(s);
-  let beds = mine.reduce((n, b) => n + housingCapacity(b), 0);
+  let beds = 0;
   let open = 0;
   let worst: { sec: SectionState; lacking: number } | undefined;
   for (const sec of mySections(s)) {
     const lacking = jobsLacking(labour.get(sec.id)!);
-    beds -= residents.get(sec.id) ?? 0;
+    const here = mine.filter((b) => b.sectionId === sec.id);
+    const free = here.reduce((n, b) => n + housingCapacity(b), 0) - (residents.get(sec.id) ?? 0);
+    beds += free;
     open += lacking;
-    if (lacking > (worst?.lacking ?? 0)) worst = { sec, lacking };
+    // People work only in the section they live in.
+    if (free <= 0 && lacking > (worst?.lacking ?? 0)) worst = { sec, lacking };
   }
-  const busy = (b: Building) => b.status === 'constructing' || b.status === 'upgrading';
-  if (worst && beds <= 0 && !mine.some((b) => b.type === 'crewQuarters' && busy(b))) {
+  if (worst && !mine.some((b) => b.type === 'crewQuarters' && busy(b))) {
     const cmds = more(s, worst.sec, 'crewQuarters');
+    if (cmds.length) return cmds;
+  }
+  for (const sec of mySections(s)) {
+    if ((residents.get(sec.id) ?? 0) <= CARE.freeResidents) continue;
+    const here = mine.filter((b) => b.sectionId === sec.id);
+    const missing = CARE_NEEDS.map((need) => CARE[need].building).find(
+      (type) => !here.some((b) => b.type === type),
+    );
+    const cmds = missing ? more(s, sec, missing) : [];
     if (cmds.length) return cmds;
   }
   const plan = BUILD_ORDER[planIndex(s)];
@@ -203,25 +240,40 @@ function reserveKg(s: GameState, sec: SectionState, g: GoodId, residents: number
   return kg;
 }
 
-/** Keeps two days of needs in every lived-in depot and sells the surplus of what it makes. */
+/** Kg a day of what its people need and of refinery inputs that nothing makes or hauls there. */
+function usedPerDay(s: GameState, sec: SectionState, people: number): Map<GoodId, number> {
+  const used = new Map(NEEDS.map(([g, perDay]) => [g, perDay * people]));
+  const here = s.buildings.filter((b) => b.sectionId === sec.id && b.status !== 'constructing');
+  const made = new Set(here.flatMap((b) => Object.keys(nominalOutputTph(s, b))));
+  for (const b of here) {
+    const inputs = b.recipeId ? RECIPES[b.recipeId].inputs : {};
+    for (const [g, t] of Object.entries(inputs) as [GoodId, number][]) {
+      if (made.has(g) || s.haulRoutes.some((r) => r.goodId === g && r.to === sec.id)) continue;
+      used.set(g, (used.get(g) ?? 0) + t * levelOutput(b.level) * 24_000);
+    }
+  }
+  return used;
+}
+
+/** Keeps two days of what each section uses and sells the surplus of what it makes. */
 function trade(s: GameState): Command[] {
   const cmds: Command[] = [];
   const residents = residentsBySection(s);
   for (const sec of mySections(s)) {
     const people = residents.get(sec.id) ?? 0;
-    // Air, water and food at market, whatever they cost: a limit can leave a section dry.
-    for (const [g, perDay] of NEEDS) {
+    // At market, whatever it costs: a limit can leave a section dry.
+    for (const [g, perDay] of usedPerDay(s, sec, people)) {
       const ordered = s.orders.some(
         (o) =>
           o.companyId === PLAYER && o.sectionId === sec.id && o.goodId === g && o.side === 'buy',
       );
-      if (stock(sec, g) < 2 * perDay * people && !ordered) {
+      if (stock(sec, g) < 2 * perDay && !ordered) {
         cmds.push({
           t: 'placeOrder',
           goodId: g,
           side: 'buy',
           kind: 'market',
-          qtyKg: Math.ceil(3 * perDay * people - stock(sec, g)),
+          qtyKg: Math.ceil(3 * perDay - stock(sec, g)),
           sectionId: sec.id,
         });
       }
@@ -230,8 +282,9 @@ function trade(s: GameState): Command[] {
       if (!s.stats.producedKg[g] || hasOrder(s, g, 'sell')) continue; // sells only what it makes
       const excess = stock(sec, g) - reserveKg(s, sec, g, people);
       // A quarter of the colony's hourly volume at most, to keep the price up.
-      const kg = Math.min(Math.floor(excess), Math.round(GOODS[g].npc.volumeTph * 250));
-      if (kg >= 1000) {
+      const most = Math.round(GOODS[g].npc.volumeTph * 250);
+      const kg = Math.min(Math.floor(excess), most);
+      if (kg >= Math.min(1000, most)) {
         cmds.push({
           t: 'placeOrder',
           goodId: g,
@@ -338,13 +391,12 @@ function repay(s: GameState): Command[] {
 
 /**
  * Power is per section: one that browns out with all its arrays staffed gets another array there,
- * or, with no free plot, its smallest array upgraded. A bare depot with no generation is no
- * brownout, and an array nobody staffs adds nothing.
+ * or, with no free plot, its smallest array upgraded. An array nobody staffs adds nothing.
  */
 function power(s: GameState): Command[] {
   const mine = myBuildings(s);
   for (const sec of mySections(s)) {
-    if (sec.power.factor >= 1 || sec.power.supplyKw === 0) continue;
+    if (sec.power.factor >= 1) continue;
     const arrays = mine.filter((b) => b.sectionId === sec.id && b.type === 'solarArray');
     if (arrays.some((b) => b.status !== 'active' || staffing(s, b) < 1)) continue;
     return more(s, sec, 'solarArray');
@@ -359,12 +411,56 @@ function powerFirst(s: GameState): Command[] {
     .map((b) => ({ t: 'setPriority', buildingId: b.id, priority: 'high' }));
 }
 
-/** One hour's decisions: build, power priority, contracts, trade, land. */
+/** The next node of the research order; one that a rival has patented is left out. */
+function research(s: GameState): Command[] {
+  if (playerCompany(s)!.research.active !== null) return [];
+  const nodeId = RESEARCH_ORDER.find((id) => nodeStatus(s, PLAYER, id) === 'available');
+  return nodeId ? [{ t: 'research', nodeId }] : [];
+}
+
+/** Ore of its first section for a refinery next door: a haul road, a rover and a route. */
+function haul(s: GameState): Command[] {
+  const { sections, plots } = worldOf(s);
+  const [home, ...others] = mySections(s);
+  const next = home && others.find((x) => sections[home.id]!.neighbors.includes(x.id));
+  if (!home || !next) return [];
+  const mine = myBuildings(s).filter((b) => b.status !== 'constructing');
+  const digs = (sec: SectionState, g: GoodId) =>
+    mine.some((b) => b.sectionId === sec.id && plots[b.plotId]!.deposit?.goodId === g);
+  const goodId = mine
+    .filter((b) => b.sectionId === next.id && b.recipeId !== null)
+    .flatMap((b) => Object.keys(RECIPES[b.recipeId!].inputs) as GoodId[])
+    .find((g) => digs(home, g) && !digs(next, g));
+  if (!goodId) return [];
+  const road = roadBetween(s, home.id, next.id);
+  if (!road) {
+    const { cents, concreteKg } = haulRoadCost(s, PLAYER, home.id, next.id);
+    const cost = { cents, materials: { sinteredConcrete: concreteKg / 1000 } };
+    return pay(s, home, cost, { t: 'buildHaulRoad', from: home.id, to: next.id }, 1);
+  }
+  const garage = mine.find((b) => b.type === 'roverGarage');
+  if (road.progress < 1 || !garage) return [];
+  const hauler = s.haulers.find((h) => h.garageId === garage.id);
+  if (!hauler) {
+    return pay(s, home, HAUL.rover, { t: 'buyHauler', garageId: garage.id, kind: 'rover' }, 1);
+  }
+  const route = s.haulRoutes.find((r) => r.companyId === PLAYER);
+  if (!route) {
+    const rule = { kind: 'keep', kg: 2 * HAUL.rover.kg } as const;
+    return [{ t: 'setRoute', routeId: null, goodId, from: home.id, to: next.id, rule }];
+  }
+  if (hauler.routeId !== null) return [];
+  return [{ t: 'assignHauler', haulerId: hauler.id, routeId: route.id }];
+}
+
+/** One hour's decisions: build, power priority, research, haulage, contracts, trade, land. */
 export function botDecide(s: GameState): Command[] {
   return [
     ...power(s),
     ...develop(s),
     ...powerFirst(s),
+    ...research(s),
+    ...haul(s),
     ...contracts(s),
     ...trade(s),
     ...expand(s),
@@ -388,6 +484,39 @@ export interface BotResult {
   rivalsWithoutSection: number;
   /** Each rival still trading: equity at the end over equity at founding. */
   rivalEquityGrowth: number[];
+  nodesDone: number;
+  patentsWon: number;
+  /** Patents the rivals won between them. */
+  rivalPatents: number;
+  haulsDelivered: number;
+  /** Strikes that a clinic and a recreation centre would have kept away. */
+  careStrikes: number;
+}
+
+/** A crew that walked out would have stayed at work with full care where it lives. */
+function careStrike(s: GameState, buildingId: number): boolean {
+  const c = playerCompany(s)!;
+  const p = s.people;
+  let sum = 0;
+  let n = 0;
+  let short = false;
+  for (let i = 0; i < p.count; i++) {
+    if (p.job[i] !== buildingId) continue;
+    const home = s.buildings.find((b) => b.id === p.home[i]);
+    const met = s.sections.find((x) => x.id === home?.sectionId)?.needsMet ?? ALL_MET;
+    short ||= met.medical < 1 || met.recreation < 1;
+    sum +=
+      modifiersOf(s, PLAYER).morale +
+      targetMorale({
+        housingQuality: (home && BUILDINGS[home.type].housing?.quality) ?? 0,
+        met: { ...met, medical: 1, recreation: 1 },
+        wage: c.wageLevel[SKILL_OF[p.skill[i]!]!],
+        unpaid: c.payrollShortfall,
+        commuteMin: p.commuteMin[i]!,
+      });
+    n++;
+  }
+  return short && sum / n >= MORALE.strikeBelow;
 }
 
 export function runBot(seed: number, hours: number): BotResult {
@@ -396,6 +525,10 @@ export function runBot(seed: number, hours: number): BotResult {
   const founding = new Map(s.companies.map((c) => [c.id, equityOf(s, c.id)]));
   let completed = 0;
   let won = 0;
+  let patentsWon = 0;
+  let rivalPatents = 0;
+  let hauls = 0;
+  let careStrikes = 0;
   let worst = 0;
   const streak = new Map<number, number>();
   for (let h = 0; h < hours; h++) {
@@ -406,6 +539,12 @@ export function runBot(seed: number, hours: number): BotResult {
         const a = s.auctions.find((x) => x.id === e.auctionId);
         if (a?.bids.some((b) => b.companyId !== PLAYER)) won++;
       }
+      if (e.t === 'patentGranted') {
+        if (e.companyId === PLAYER) patentsWon++;
+        else rivalPatents++;
+      }
+      if (e.t === 'haulDelivered' && e.companyId === PLAYER) hauls++;
+      if (e.t === 'strike' && e.companyId === PLAYER && careStrike(s, e.buildingId)) careStrikes++;
     }
     for (const sec of mySections(s)) {
       const short = sec.needsMet.air < 0.9 || sec.needsMet.water < 0.9;
@@ -432,5 +571,10 @@ export function runBot(seed: number, hours: number): BotResult {
     activeRivals: rivals.length,
     rivalsWithoutSection: rivals.filter((c) => !s.sections.some((x) => x.owner === c.id)).length,
     rivalEquityGrowth: rivals.map((c) => growth(c.id)),
+    nodesDone: playerCompany(s)!.research.done.length,
+    patentsWon,
+    rivalPatents,
+    haulsDelivered: hauls,
+    careStrikes,
   };
 }
