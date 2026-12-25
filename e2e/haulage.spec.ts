@@ -9,8 +9,6 @@ test('build a haul road and run a route', async ({ page }) => {
     window.__pmo.send({ t: 'takeLoan', amountCents: 10_000_000, months: 12 }),
   );
   expect(loan).toEqual({ ok: true });
-  // A pilot needs a free bed: the demo's are all taken.
-  await buildInDemo(page, ['crewQuarters']);
   await buyGoods(page, 'sinteredConcrete', 60_000);
   const home = await page.evaluate(() => window.__pmo.ui()!.sections[0]!.id);
   const next = await bidOnNeighbour(page, 60_000);
@@ -31,6 +29,9 @@ test('build a haul road and run a route', async ({ page }) => {
   await expect(tab.getByRole('list', { name: 'Haulers', exact: true })).toContainText(
     `Stands at section ${home} without a route.`,
   );
+  // A pilot needs a free bed, and the demo's are all taken. With a rover in the garage the first
+  // newcomer drives it; quarters that stand before that can fill up with other skills.
+  await buildInDemo(page, ['crewQuarters']);
 
   await tab.getByRole('button', { name: 'New route' }).click();
   const form = tab.getByRole('form', { name: 'New route' });
