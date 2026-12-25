@@ -16,11 +16,15 @@ import { indexOfId, SKILL_CODE, SKILL_OF } from './store';
 import { activeCompany, buildingOwner, PLAYER, type CompanyId } from '../companies';
 import { modifiersOf } from '../research/modifiers';
 
-/** Job slots per shift at the building's level. */
-export function slotsPerShift(b: Building): Partial<Record<Skill, number>> {
+/** Job slots per shift at the building's level, and in a garage a pilot for each hauler. */
+export function slotsPerShift(state: GameState, b: Building): Partial<Record<Skill, number>> {
   const slots: Partial<Record<Skill, number>> = {};
   for (const [skill, n] of Object.entries(b.jobs ?? BUILDINGS[b.type].jobs) as [Skill, number][]) {
     slots[skill] = levelJobs(b.level, n);
+  }
+  if (b.type === 'roverGarage') {
+    const haulers = state.haulers.filter((h) => h.garageId === b.id).length;
+    if (haulers) slots.pilot = haulers;
   }
   return slots;
 }
@@ -42,7 +46,7 @@ export function labourBySection(state: GameState): Map<number, Labour> {
     sectionOf.set(b.id, b.sectionId);
     const jobs = bySection.get(b.sectionId)?.jobs;
     if (!jobs) continue;
-    for (const [skill, n] of Object.entries(slotsPerShift(b)) as [Skill, number][]) {
+    for (const [skill, n] of Object.entries(slotsPerShift(state, b)) as [Skill, number][]) {
       jobs[skill] += 3 * n;
     }
   }
@@ -112,7 +116,7 @@ export function staffing(state: GameState, building: Building): number {
   const crew = crews(state).get(building.id);
   let need = 0;
   let have = 0;
-  for (const [skill, n] of Object.entries(slotsPerShift(building)) as [Skill, number][]) {
+  for (const [skill, n] of Object.entries(slotsPerShift(state, building)) as [Skill, number][]) {
     need += n;
     have += Math.min(crew?.bySkill[skill] ?? 0, n);
   }
@@ -170,7 +174,7 @@ export function autoAssign(state: GameState): void {
     .sort((a, b) => RANK[a.priority] - RANK[b.priority] || isSite(a) - isSite(b) || a.id - b.id);
   for (const b of order) {
     const f = fillOf(b.id);
-    for (const [skill, n] of Object.entries(slotsPerShift(b)) as [Skill, number][]) {
+    for (const [skill, n] of Object.entries(slotsPerShift(state, b)) as [Skill, number][]) {
       const code = SKILL_CODE[skill];
       const pool = pools.get(`${b.sectionId}:${code}`);
       while (pool?.length) {
@@ -223,7 +227,7 @@ export function assignWorker(
     const b = state.buildings.find((x) => x.id === cmd.buildingId);
     if (!b) return fail('UNKNOWN_ID');
     if (buildingOwner(state, b) !== actor) return fail('NOT_OWNED');
-    const need = slotsPerShift(b)[SKILL_OF[p.skill[i]!]!] ?? 0;
+    const need = slotsPerShift(state, b)[SKILL_OF[p.skill[i]!]!] ?? 0;
     const home = state.buildings.find((x) => x.id === p.home[i]);
     if (!need || b.status === 'constructing' || home?.sectionId !== b.sectionId) {
       return fail('NO_OPEN_SLOT');
@@ -252,6 +256,22 @@ export function releaseWorkers(state: GameState, buildingId: number): void {
   const p = state.people;
   for (let i = 0; i < p.count; i++) {
     if (p.job[i] !== buildingId) continue;
+    p.job[i] = -1;
+    p.locked[i] = 0;
+    p.present[i] = 0;
+  }
+  state.jobsDirty = true;
+}
+
+/** Lets the workers go who have no slot left on their shift. */
+export function releaseSurplus(state: GameState, b: Building): void {
+  const p = state.people;
+  const slots = slotsPerShift(state, b);
+  const taken = [0, 1, 2].map(() => perSkill(() => 0));
+  for (let i = 0; i < p.count; i++) {
+    if (p.job[i] !== b.id) continue;
+    const skill = SKILL_OF[p.skill[i]!]!;
+    if (++taken[p.shift[i]!]![skill] <= (slots[skill] ?? 0)) continue;
     p.job[i] = -1;
     p.locked[i] = 0;
     p.present[i] = 0;

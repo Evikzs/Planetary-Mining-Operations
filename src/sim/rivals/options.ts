@@ -100,7 +100,7 @@ export function view(state: GameState, company: CompanyState): RivalView {
     beds += housingCapacity(b);
     short.set(b.sectionId, short.get(b.sectionId)! - housingCapacity(b));
     if (b.status === 'constructing') continue;
-    for (const n of Object.values(slotsPerShift(b))) slots += 3 * n;
+    for (const n of Object.values(slotsPerShift(state, b))) slots += 3 * n;
   }
   return {
     state,

@@ -198,7 +198,7 @@ describe('jobs', () => {
     const mine = complete(s, deposit('ilmenite').id, 'mine');
     autoAssign(s);
     seatCurrentShift(s);
-    expect(slotsPerShift(mine)).toEqual({ miner: 6, technician: 1 });
+    expect(slotsPerShift(s, mine)).toEqual({ miner: 6, technician: 1 });
     expect(staffing(s, mine)).toBe(1);
     const p = s.people;
     const sent = indices(s)

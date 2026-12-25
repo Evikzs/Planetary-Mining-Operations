@@ -1,5 +1,5 @@
 import { BUILDINGS } from '../../data/buildings';
-import { levelOutput, levelPower } from '../../data/balance';
+import { HAUL, levelOutput, levelPower } from '../../data/balance';
 import type { System } from '../engine';
 import { staffing } from '../people/jobs';
 import { modifiersAt } from '../research/modifiers';
@@ -29,6 +29,9 @@ export function sectionPower(state: GameState, sectionId: number): Omit<SectionP
     const kw = BUILDINGS[b.type].powerKw;
     if (kw > 0) supplyKw += kw * levelOutput(b.level) * staffing(state, b);
     else demandKw += -kw * levelPower(b.level) * powerUse[b.type];
+    if (b.type === 'roverGarage') {
+      for (const h of state.haulers) if (h.garageId === b.id) demandKw += HAUL[h.kind].kw;
+    }
   }
   // A depot alone draws nothing, so a section just won does not open with a brownout.
   if (depotOnly) demandKw = 0;

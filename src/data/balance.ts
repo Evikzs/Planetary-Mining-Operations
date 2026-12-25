@@ -27,6 +27,9 @@ export function scaledCost(cost: BuildingDef['cost'], k: number): BuildingDef['c
   return { cents: Math.round(cost.cents * k), materials };
 }
 
+/** What a building or a hauler pays back when it goes: a quarter of its price. */
+export const scrapCents = (cents: number) => Math.round(cents * 0.25);
+
 export const upgradeHours = (def: BuildingDef, level: number) => def.buildHours * 0.5 * level;
 
 export const START_CASH_CENTS = 25_000_000;
@@ -124,6 +127,26 @@ export const TRAINING = {
   levelDays: 1,
   retrainCents: 250_000,
   retrainDays: 2,
+} as const;
+
+/** Haul roads between sections, and what runs on them. Speeds are in bus speeds. */
+export const HAUL = {
+  roadCentsPerUnit: 30_000,
+  roadConcreteKgPerUnit: 1000,
+  roadUnitsPerHour: 5,
+  /** Loading or unloading before each trip. */
+  dwellMinutes: 5,
+  /** Less than this share of a full load waits. */
+  minLoadShare: 0.25,
+  perGarage: 2,
+  rover: { cents: 400_000, materials: { machinery: 2 }, kg: 20_000, speed: 1, kw: 0 },
+  drone: {
+    cents: 900_000,
+    materials: { machinery: 1, electronics: 1 },
+    kg: 3_000,
+    speed: 4,
+    kw: 30,
+  },
 } as const;
 
 export const MARKET = {

@@ -2,10 +2,11 @@ import { BUILDINGS, type BuildingTypeId, type Skill } from '../../src/data/build
 import type { NodeId } from '../../src/data/research';
 import { createBelt } from '../../src/sim/build/belts';
 import { plotOccupied } from '../../src/sim/build/construction';
-import { addBuilding, gridFor, sectionState } from '../../src/sim/build/sections';
+import { addBuilding, gridFor, ownSection, sectionState } from '../../src/sim/build/sections';
 import { companyOf, PLAYER, type CompanyId } from '../../src/sim/companies';
 import { applyCommand, createGame, step } from '../../src/sim/engine';
 import type { SimEvent } from '../../src/sim/events';
+import type { HaulRoad } from '../../src/sim/haul/haulers';
 import { seatCurrentShift } from '../../src/sim/people/commute';
 import { autoAssign, slotsPerShift } from '../../src/sim/people/jobs';
 import { addWorker, SKILL_CODE } from '../../src/sim/people/store';
@@ -21,6 +22,46 @@ export function founded(): GameState {
 }
 
 export const HOME = worldOf({ seed: 42 }).foundingSectionId;
+
+/** The first neighbour of a section that nobody owns. */
+export const freeNeighbour = (s: GameState, of: number): number =>
+  worldOf(s).sections[of]!.neighbors.find((n) => !sectionState(s, n))!;
+
+/** Gives the player the first free neighbour of a section; returns its id. */
+export function takeSection(s: GameState, of = HOME): number {
+  const id = freeNeighbour(s, of);
+  ownSection(s, id, PLAYER);
+  return id;
+}
+
+/** A section past a neighbour of HOME that HOME does not touch, and nobody owns. */
+export function beyond(s: GameState, next: number): number {
+  const { sections } = worldOf(s);
+  const near = new Set([HOME, ...sections[HOME]!.neighbors]);
+  return sections[next]!.neighbors.find((n) => !near.has(n) && !sectionState(s, n))!;
+}
+
+/** A company with three sections in a row: HOME, its neighbour, and one beyond. */
+export function chain(): { s: GameState; next: number; far: number } {
+  const s = founded();
+  const next = takeSection(s);
+  const far = beyond(s, next);
+  ownSection(s, far, PLAYER);
+  return { s, next, far };
+}
+
+/** A finished haul road between two neighbours, without its cost. */
+export function haulRoad(s: GameState, x: number, y: number): HaulRoad {
+  const road = {
+    id: newId(s),
+    a: Math.min(x, y),
+    b: Math.max(x, y),
+    progress: 1,
+    workHours: 0,
+  };
+  s.haulRoads.push(road);
+  return road;
+}
 
 /** A finished building on the section's first free plot that takes it, with its road and belt. */
 export function place(
@@ -49,7 +90,7 @@ export function staff(s: GameState, b: Building, level = 1): void {
   const home = s.buildings.find(
     (x) => x.type === 'crewQuarters' && x.sectionId === b.sectionId,
   )!.id;
-  for (const [skill, n] of Object.entries(slotsPerShift(b)) as [Skill, number][]) {
+  for (const [skill, n] of Object.entries(slotsPerShift(s, b)) as [Skill, number][]) {
     for (let k = 0; k < 3 * n; k++) {
       addWorker(s.people, { first: 0, last: 0, skill: SKILL_CODE[skill], level, home, morale: 90 });
     }

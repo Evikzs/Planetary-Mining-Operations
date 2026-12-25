@@ -5,6 +5,7 @@ import type { NodeId, ResearchId } from '../data/research';
 import type { BeatId, HintCategory } from './story/beats';
 import type { CompanionId, Priority } from './state';
 import type { CompanyId } from './companies';
+import type { HaulerKind, HaulRule } from './haul/haulers';
 
 // Later tasks add members to these unions.
 export type Command =
@@ -60,7 +61,21 @@ export type Command =
   | { t: 'buyLicence'; nodeId: NodeId }
   | { t: 'train'; workerIds: number[]; to: 'level' | Skill }
   | { t: 'retrain'; from: Skill; to: Skill; count: number }
-  | { t: 'cancelTraining'; workerId: number };
+  | { t: 'cancelTraining'; workerId: number }
+  | { t: 'buildHaulRoad'; from: number; to: number }
+  | { t: 'buyHauler'; garageId: number; kind: HaulerKind }
+  | { t: 'scrapHauler'; haulerId: number }
+  | {
+      t: 'setRoute';
+      /** Null: a new route. */
+      routeId: number | null;
+      goodId: GoodId;
+      from: number;
+      to: number;
+      rule: HaulRule;
+    }
+  | { t: 'deleteRoute'; routeId: number }
+  | { t: 'assignHauler'; haulerId: number; routeId: number | null };
 
 export type CommandError =
   | 'ALREADY_FOUNDED'
@@ -101,7 +116,11 @@ export type CommandError =
   | 'NO_LICENCE'
   | 'IN_TRAINING'
   | 'NO_TRAINING_CENTRE'
-  | 'MAX_SKILL';
+  | 'MAX_SKILL'
+  | 'NOT_ADJACENT'
+  | 'ROAD_EXISTS'
+  | 'GARAGE_FULL'
+  | 'INVALID_ROUTE';
 
 export type CommandResult = { ok: true } | { ok: false; error: CommandError };
 

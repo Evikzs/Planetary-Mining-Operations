@@ -33,7 +33,7 @@ function withMine(): GameState {
   mine.status = 'active';
   mine.progress = 1;
   const quarters = s.buildings.find((b) => b.type === 'crewQuarters')!.id;
-  for (const [skill, n] of Object.entries(slotsPerShift(mine)) as [Skill, number][]) {
+  for (const [skill, n] of Object.entries(slotsPerShift(s, mine)) as [Skill, number][]) {
     for (let k = 0; k < 3 * n; k++) {
       addWorker(s.people, {
         first: 0,

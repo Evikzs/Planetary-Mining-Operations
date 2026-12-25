@@ -51,6 +51,10 @@ export const ERROR_COPY: Record<CommandError, string> = {
   IN_TRAINING: 'This worker is in training. Cancel the course first.',
   NO_TRAINING_CENTRE: 'Build a training centre first.',
   MAX_SKILL: 'This worker has nothing more to learn there.',
+  NOT_ADJACENT: 'These sections do not touch. A haul road joins neighbours.',
+  ROAD_EXISTS: 'These sections have a haul road already.',
+  GARAGE_FULL: 'This garage has no room for another hauler. Upgrade it.',
+  INVALID_ROUTE: 'A route needs two different sections and a whole number of kilograms.',
 };
 
 export const BUILDING_STATUS: Record<BuildingStatus, string> = {

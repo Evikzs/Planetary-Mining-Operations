@@ -37,7 +37,7 @@ function ready(s: GameState, type: 'mine' | 'smelter'): Building {
   b.progress = 1;
   // A settled crew: every slot filled and morale at its target, so productivity holds still.
   const quarters = s.buildings.find((x) => x.type === 'crewQuarters')!.id;
-  for (const [skill, n] of Object.entries(slotsPerShift(b)) as [Skill, number][]) {
+  for (const [skill, n] of Object.entries(slotsPerShift(s, b)) as [Skill, number][]) {
     for (let k = 0; k < 3 * n; k++) {
       addWorker(s.people, {
         first: 0,

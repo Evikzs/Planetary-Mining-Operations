@@ -72,7 +72,9 @@ export type SimEvent =
   | Of<{ t: 'nodeLost'; nodeId: NodeId }>
   | Of<{ t: 'licenceBought'; nodeId: NodeId; holder: CompanyId; cents: number }>
   | Of<{ t: 'licenceLost'; nodeId: NodeId }>
-  | { t: 'patentExpired'; nodeId: NodeId };
+  | { t: 'patentExpired'; nodeId: NodeId }
+  | Of<{ t: 'haulRoadDone'; roadId: number }>
+  | Of<{ t: 'haulDelivered'; routeId: number; goodId: GoodId; kg: number }>;
 
 /** Whether the player should hear of an event: its own, a public offer, or market-wide news. */
 export function forPlayer(e: SimEvent): boolean {

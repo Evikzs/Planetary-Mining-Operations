@@ -1,7 +1,7 @@
 import { BELT_CAPACITY_TPH, levelOutput } from '../../data/balance';
 import type { GoodId } from '../../data/goods';
 import { BELT_SPEED } from '../../shared/scale';
-import { add, scale, angleBetween, type Vec3 } from '../../shared/vec3';
+import { arc, type Vec3 } from '../../shared/vec3';
 import type { StepContext, System } from '../engine';
 import { add as addKg, take, totalKg, type Inventory } from '../inventory';
 import { newId, type Building, type GameState } from '../state';
@@ -42,27 +42,13 @@ export function beltCapacityKgPerTick(level: number, factor = 1): number {
   return Math.round((BELT_CAPACITY_TPH * levelOutput(level) * factor * 1000) / 60);
 }
 
-function slerp(a: Vec3, b: Vec3, t: number): Vec3 {
-  const theta = angleBetween(a, b);
-  if (theta < 1e-12) return a;
-  const s = Math.sin(theta);
-  return add(scale(a, Math.sin((1 - t) * theta) / s), scale(b, Math.sin(t * theta) / s));
-}
-
 /** A belt's line from its plot to the hub, a point every 0.2 units: the world fixes it, so saves leave it out. */
 export function beltPoints(
   state: GameState,
   b: Pick<Building, 'plotId' | 'sectionId'>,
 ): { points: Vec3[]; length: number } {
   const world = worldOf(state);
-  const from = world.plots[b.plotId]!.dir;
-  const to = hubDir(state, b.sectionId);
-  const length = angleBetween(from, to) * world.radius;
-  const n = Math.max(1, Math.ceil(length / 0.2));
-  const points = Array.from({ length: n + 1 }, (_, i) =>
-    i === 0 ? from : i === n ? to : slerp(from, to, i / n),
-  );
-  return { points, length };
+  return arc(world.plots[b.plotId]!.dir, hubDir(state, b.sectionId), world.radius, 0.2);
 }
 
 export function createBelt(state: GameState, building: Building): Belt {

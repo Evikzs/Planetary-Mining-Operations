@@ -21,6 +21,9 @@ import { totalKg, type Inventory } from './inventory';
 import { balance } from './ledger';
 import type { Order } from './market/orders';
 import { housingCapacity } from './people/housing';
+import type { HaulerKind, HaulRun } from './haul/haulers';
+import { haulPoints } from './haul/roads';
+import { haulageView, type HaulageView } from './haul/view';
 import { presentCrew, slotsPerShift, staffing } from './people/jobs';
 import type { NeedsMet } from './people/needs';
 import { trainingSeats, type Course } from './people/training';
@@ -103,6 +106,8 @@ export interface WorldView {
     owner: CompanyId | null;
   }[];
   roads: { id: number; sectionId: number; points: Vec3[] }[];
+  /** Every company's roads between sections; a and b are the sections they join. */
+  haulRoads: { id: number; a: number; b: number; points: Vec3[]; built: boolean }[];
   belts: { id: number; buildingId: number; points: Vec3[]; length: number }[];
   clientAssets: { plotId: number; asset: string }[];
   contractSites: { contractId: number; plotId: number }[];
@@ -184,6 +189,8 @@ export interface MotionView {
     batches: { enterTick: number; goodId: GoodId }[];
     jammed: boolean;
   }[];
+  /** Haulers under way, everyone's. */
+  hauls: ({ id: number; kind: HaulerKind } & HaulRun)[];
 }
 
 export interface UiSnapshot {
@@ -256,6 +263,7 @@ export interface UiSnapshot {
   wageLevel: CompanyState['wageLevel'];
   /** Seats in the player's training centres, and the workers who have or want one. */
   training: { seats: number; taken: number; waiting: number };
+  haulage: HaulageView;
   companies: CompanySummary[];
   /** Null before founding. */
   finance: FinanceView | null;
@@ -315,6 +323,7 @@ export function worldSignature(state: GameState): string {
       b.status === 'constructing' || b.status === 'upgrading' ? b.status : 'built',
     ]),
     state.belts.length,
+    state.haulRoads.map((r) => [r.id, r.progress === 1]),
     state.clientAssets.length,
   ]);
 }
@@ -358,6 +367,13 @@ export function buildWorldView(state: GameState, version: number): WorldView {
       (s) =>
         s.roadNet?.polylines.map((l) => ({ id: l.id, sectionId: s.id, points: l.points })) ?? [],
     ),
+    haulRoads: state.haulRoads.map(({ id, a, b, progress }) => ({
+      id,
+      a,
+      b,
+      points: haulPoints(state, a, b).points,
+      built: progress === 1,
+    })),
     belts: state.belts.map((b) => ({
       id: b.id,
       buildingId: b.buildingId,
@@ -395,6 +411,9 @@ export function buildMotionView(state: GameState): MotionView {
         batches: b[lane].batches.map((x) => ({ enterTick: x.enterTick, goodId: x.goodId })),
         jammed: b[lane].jammed,
       })),
+    ),
+    hauls: state.haulers.flatMap(({ id, kind, run }) =>
+      run ? [{ id, kind, ...run, hops: [...run.hops] }] : [],
     ),
   };
 }
@@ -510,7 +529,7 @@ export function buildUiSnapshot(state: GameState): UiSnapshot {
   }
   const factor = new Map(state.sections.map((s) => [s.id, s.power.factor]));
   const crewOf = (b: Building): UiSnapshot['buildings'][number]['jobs'] => {
-    const slots = slotsPerShift(b);
+    const slots = slotsPerShift(state, b);
     const jobs: UiSnapshot['buildings'][number]['jobs'] = {};
     for (const skill of SKILLS) {
       const n = slots[skill];
@@ -591,7 +610,7 @@ export function buildUiSnapshot(state: GameState): UiSnapshot {
         const at = presentCrew(state, site.id);
         const crew: UiSnapshot['sites'][number]['crew'] = {};
         for (const skill of SKILLS) {
-          const n = slotsPerShift(site)[skill];
+          const n = slotsPerShift(state, site)[skill];
           const on = (s: number) => tally[slotOf(site.id, s, SKILL_CODE[skill])]!;
           if (n) crew[skill] = { slots: n, shifts: [on(0), on(1), on(2)], present: at[skill] };
         }
@@ -604,6 +623,7 @@ export function buildUiSnapshot(state: GameState): UiSnapshot {
     },
     alerts: structuredClone(state.alerts),
     training: trainingView(state, owners),
+    haulage: haulageView(state, PLAYER),
     wageLevel: {
       ...(player?.wageLevel ?? perSkill<WageLevel>(() => 'standard')),
     },
@@ -648,7 +668,6 @@ const inBand = (morale: number, band: MoraleBand) =>
         ? morale >= 50 && morale < 75
         : morale >= 75;
 
-/** One page of the workforce, filtered by home section, skill, morale band or worker id. */
 function trainingView(state: GameState, owners: Map<number, CompanyId>): UiSnapshot['training'] {
   let seats = 0;
   for (const b of state.buildings) {
@@ -660,6 +679,7 @@ function trainingView(state: GameState, owners: Map<number, CompanyId>): UiSnaps
   return { seats, taken: mine.length - waiting, waiting };
 }
 
+/** One page of the workforce, filtered by home section, skill, morale band or worker id. */
 export function queryPeople(
   state: GameState,
   filter: PeopleFilter,

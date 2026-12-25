@@ -1,6 +1,6 @@
 import { balance } from './ledger';
 import type { GameState } from './state';
-import { companyOf } from './companies';
+import { buildingOwner, companyOf, sectionOwner } from './companies';
 import { booksBalanced } from './finance/books';
 import { patentOn } from './research/state';
 
@@ -66,6 +66,23 @@ export function checkInvariants(state: GameState): string[] {
     if (p.expired || p.holder === null) continue;
     if (companyOf(state, p.holder)?.status !== 'active')
       problems.push(`the patent on ${p.nodeId} is held by ${p.holder}, which does not trade`);
+  }
+  for (const h of state.haulers) {
+    const garage = state.buildings.find((b) => b.id === h.garageId);
+    const owner = garage?.type === 'roverGarage' ? buildingOwner(state, garage) : null;
+    if (owner === null) {
+      problems.push(`hauler ${h.id} has no garage`);
+      continue;
+    }
+    if (h.run && (!Number.isSafeInteger(h.run.kg) || h.run.kg < 0))
+      problems.push(`hauler ${h.id} carries invalid goods: ${h.run.kg}`);
+    for (const id of h.run?.hops ?? [h.at]) {
+      if (sectionOwner(state, id) !== owner)
+        problems.push(`hauler ${h.id} is in section ${id}, which company ${owner} does not own`);
+    }
+    const route = state.haulRoutes.find((r) => r.id === h.routeId);
+    if (h.routeId !== null && route?.companyId !== owner)
+      problems.push(`hauler ${h.id} serves route ${h.routeId}, which company ${owner} has not set`);
   }
   for (const c of state.companies) problems.push(...booksBalanced(state, c.id));
   return problems;

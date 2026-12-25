@@ -18,6 +18,15 @@ import {
   deliverContract,
 } from './contracts/contracts';
 import { alertsSystem } from './alerts';
+import {
+  assignHauler,
+  buyHauler,
+  deleteRoute,
+  haulageSystem,
+  scrapHauler,
+  setRoute,
+} from './haul/haulers';
+import { buildHaulRoad } from './haul/roads';
 import { marketSystem } from './market/market';
 import { cameraTaught, setHintMute, startStory, storyAck, storySystem } from './story/story';
 import { cancelOrder, placeOrder } from './market/orders';
@@ -91,6 +100,7 @@ export const SYSTEMS: System[] = [
   payrollSystem,
   creditSystem,
   beltsSystem,
+  haulageSystem,
   productionSystem,
   researchSystem,
   // Taught like production works: with the crew and the power of this step.
@@ -199,6 +209,18 @@ export function applyCommand(
       return retrain(state, cmd, actor);
     case 'cancelTraining':
       return cancelTraining(state, cmd.workerId, actor);
+    case 'buildHaulRoad':
+      return buildHaulRoad(state, cmd, actor);
+    case 'buyHauler':
+      return buyHauler(state, cmd, actor);
+    case 'scrapHauler':
+      return scrapHauler(state, cmd.haulerId, actor);
+    case 'setRoute':
+      return setRoute(state, cmd, actor);
+    case 'deleteRoute':
+      return deleteRoute(state, cmd.routeId, actor);
+    case 'assignHauler':
+      return assignHauler(state, cmd, actor);
     case 'setWageLevel': {
       const company = activeCompany(state, actor);
       if (!company) return fail('NOT_FOUNDED');

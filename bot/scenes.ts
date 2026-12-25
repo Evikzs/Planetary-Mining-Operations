@@ -139,7 +139,7 @@ function levelUp(s: GameState): void {
 function fillHomes(s: GameState, rng: Rng, sid: number, max: number): number {
   const here = s.buildings.filter((b) => b.sectionId === sid);
   const skills = here.flatMap((b) =>
-    (Object.entries(slotsPerShift(b)) as [Skill, number][]).flatMap(([skill, n]) =>
+    (Object.entries(slotsPerShift(s, b)) as [Skill, number][]).flatMap(([skill, n]) =>
       Array<number>(3 * n).fill(SKILL_CODE[skill]),
     ),
   );
@@ -161,7 +161,7 @@ function employAll(s: GameState): void {
   const byId = new Map(s.buildings.map((b) => [b.id, b]));
   const sites = new Map<number, number[]>();
   for (const b of s.buildings) {
-    if (Object.keys(slotsPerShift(b)).length)
+    if (Object.keys(slotsPerShift(s, b)).length)
       sites.set(b.sectionId, [...(sites.get(b.sectionId) ?? []), b.id]);
   }
   for (let i = 0, n = 0; i < p.count; i++) {

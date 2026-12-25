@@ -17,6 +17,7 @@ import {
 import { delist } from '../finance/shares';
 import { balance } from '../ledger';
 import { closeOrder } from '../market/orders';
+import { endRoutes, recallHaulers } from '../haul/haulers';
 import { removeWorkerAt } from '../people/store';
 import { endResearch } from '../research/patents';
 import type { GameState } from '../state';
@@ -69,6 +70,7 @@ function auctionAssets(state: GameState, co: CompanyId, sectionId: number, event
 function releaseSection(state: GameState, sectionId: number) {
   const section = state.sections.find((s) => s.id === sectionId)!;
   const from = section.owner;
+  recallHaulers(state, sectionId);
   for (const o of state.orders.filter((x) => x.companyId === from && x.sectionId === sectionId)) {
     closeOrder(state, o);
   }
@@ -128,6 +130,7 @@ export function returnSection(state: GameState, sectionId: number, events: SimEv
     events.push({ t: 'emigration', companyId: from, count: before - p.count });
   }
   state.buildings = state.buildings.filter((b) => b.sectionId !== sectionId);
+  state.haulers = state.haulers.filter((h) => !ids.has(h.garageId));
   state.belts = state.belts.filter((b) => b.sectionId !== sectionId);
   state.trips = state.trips.filter((t) => t.sectionId !== sectionId);
   delete state.buses[sectionId];
@@ -151,6 +154,7 @@ export function bankrupt(state: GameState, co: CompanyId, events: SimEvent[]): v
   }
   withdrawBids(state, co, events);
   endResearch(state, co, events);
+  endRoutes(state, (r) => r.companyId === co);
   // Its cash pays what it can; the lenders write off the rest.
   const paid = payDebts(state, co, balance(state.ledger, cashAccount(co)));
   cashOut(state, co, paid, { to: 'liability' }, 'financing');

@@ -20,6 +20,28 @@ export function angleBetween(a: Vec3, b: Vec3): number {
   return Math.atan2(len(cross(a, b)), dot(a, b));
 }
 
+function slerp(a: Vec3, b: Vec3, t: number): Vec3 {
+  const theta = angleBetween(a, b);
+  if (theta < 1e-12) return a;
+  const s = Math.sin(theta);
+  return add(scale(a, Math.sin((1 - t) * theta) / s), scale(b, Math.sin(t * theta) / s));
+}
+
+/** The great circle between two directions: points at most `step` apart, and its length. */
+export function arc(
+  from: Vec3,
+  to: Vec3,
+  radius: number,
+  step: number,
+): { points: Vec3[]; length: number } {
+  const length = angleBetween(from, to) * radius;
+  const n = Math.max(1, Math.ceil(length / step));
+  const points = Array.from({ length: n + 1 }, (_, i) =>
+    i === 0 ? from : i === n ? to : slerp(from, to, i / n),
+  );
+  return { points, length };
+}
+
 /** Local east/north at a surface direction. North points towards +Y; at the poles east = +X. */
 export function tangentBasis(dir: Vec3): { east: Vec3; north: Vec3 } {
   const up: Vec3 = [0, 1, 0];

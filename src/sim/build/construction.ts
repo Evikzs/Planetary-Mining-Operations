@@ -1,41 +1,21 @@
 import { BUILDINGS, type BuildingTypeId, type RecipeId } from '../../data/buildings';
-import { MAX_LEVEL, scaledCost, upgradeCost, upgradeHours } from '../../data/balance';
+import { MAX_LEVEL, scaledCost, scrapCents, upgradeCost, upgradeHours } from '../../data/balance';
 import type { GoodId } from '../../data/goods';
 import { fail, OK, type CommandResult } from '../commands';
 import type { System } from '../engine';
-import { add, take, type Inventory } from '../inventory';
-import { balance } from '../ledger';
-import { activeCompany, buildingOwner, cashAccount, PLAYER, type CompanyId } from '../companies';
+import { add } from '../inventory';
+import { activeCompany, buildingOwner, PLAYER, type CompanyId } from '../companies';
 import { busy, newId, type Building, type GameState, type Priority } from '../state';
 import { evictResidents } from '../people/housing';
 import { releaseWorkers } from '../people/jobs';
 import { worldOf } from '../world/luna';
 import { connectToNetwork } from '../world/roads';
 import { createBelt, removeBelt, returnInputs } from './belts';
+import { pay, shortFor } from './cost';
 import { addBuilding, gridFor, sectionState } from './sections';
-import { cashIn, cashOut, recognize, releaseGoods } from '../finance/books';
+import { cashIn, recognize } from '../finance/books';
+import { scrapHaulers } from '../haul/haulers';
 import { isUnlocked, modifiersOf } from '../research/modifiers';
-
-const kg = (t: number) => Math.round(t * 1000);
-
-function hasMaterials(depot: Inventory, materials: Partial<Record<GoodId, number>>): boolean {
-  return Object.entries(materials).every(([g, t]) => (depot[g as GoodId] ?? 0) >= kg(t));
-}
-
-/** Uses the materials up and returns their cost, which goes into the building's. */
-function consume(
-  state: GameState,
-  co: CompanyId,
-  depot: Inventory,
-  materials: Partial<Record<GoodId, number>>,
-): number {
-  let basis = 0;
-  for (const [g, t] of Object.entries(materials)) {
-    take(depot, g as GoodId, kg(t));
-    basis += releaseGoods(state, co, g as GoodId, kg(t), 'capitalise');
-  }
-  return basis;
-}
 
 export function findBuilding(state: GameState, id: number): Building | undefined {
   return state.buildings.find((b) => b.id === id);
@@ -76,17 +56,15 @@ export function build(
   if (recipeId !== null && !def.recipes.includes(recipeId)) return fail('INVALID_RECIPE');
   const { build: k } = modifiersOf(state, actor);
   const cost = scaledCost(def.cost, k);
-  if (balance(state.ledger, cashAccount(actor)) < cost.cents) return fail('INSUFFICIENT_CASH');
-  if (!hasMaterials(section.depot, cost.materials)) return fail('INSUFFICIENT_MATERIALS');
+  const short = shortFor(state, actor, section.depot, cost);
+  if (short) return fail(short);
   const road = connectToNetwork(gridFor(state, plot.sectionId), section.roadNet!, plot.dir, () =>
     newId(state),
   );
   if (!road) return fail('NO_ROAD_ACCESS');
-  cashOut(state, actor, cost.cents, { to: 'asset' }, 'investing');
-  const materials = consume(state, actor, section.depot, cost.materials);
   const building = addBuilding(state, plot, cmd.type, 'constructing', recipeId);
   building.workHours = def.buildHours * k;
-  building.costCents = cost.cents + materials;
+  building.costCents = pay(state, actor, section.depot, cost);
   building.bookCents = building.costCents;
   if (def.belt) createBelt(state, building);
   state.pendingEvents.push({ t: 'constructionStarted', buildingId: building.id, companyId: actor });
@@ -105,12 +83,10 @@ export function upgrade(
   if (b.level >= MAX_LEVEL || def.buildHours === 0) return fail('MAX_LEVEL');
   const { build: k } = modifiersOf(state, actor);
   const cost = scaledCost(upgradeCost(def, b.level), k);
-  const section = sectionState(state, b.sectionId)!;
-  const cash = cashAccount(actor);
-  if (balance(state.ledger, cash) < cost.cents) return fail('INSUFFICIENT_CASH');
-  if (!hasMaterials(section.depot, cost.materials)) return fail('INSUFFICIENT_MATERIALS');
-  cashOut(state, actor, cost.cents, { to: 'asset' }, 'investing');
-  const spent = cost.cents + consume(state, actor, section.depot, cost.materials);
+  const { depot } = sectionState(state, b.sectionId)!;
+  const short = shortFor(state, actor, depot, cost);
+  if (short) return fail(short);
+  const spent = pay(state, actor, depot, cost);
   b.costCents += spent;
   b.bookCents += spent;
   b.status = 'upgrading';
@@ -144,7 +120,7 @@ export function demolish(
   releaseWorkers(state, b.id);
   const left = evictResidents(state, b);
   if (left > 0) state.pendingEvents.push({ t: 'emigration', count: left, companyId: actor });
-  const refund = Math.round(BUILDINGS[b.type].cost.cents * 0.25);
+  const refund = scrapCents(BUILDINGS[b.type].cost.cents) + scrapHaulers(state, b.id);
   cashIn(state, actor, refund, { to: 'asset' }, 'investing');
   recognize(state, actor, refund - b.bookCents);
   state.buildings = state.buildings.filter((x) => x.id !== b.id);

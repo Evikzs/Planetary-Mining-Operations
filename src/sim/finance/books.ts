@@ -180,7 +180,7 @@ export function netIncome(p: Period): number {
   return n;
 }
 
-/** Kg of every good in some sections: depots, building buffers and belts. */
+/** Kg of every good in some sections: depots, buffers, belts, and what their garages' haulers carry. */
 export function sectionGoods(
   state: GameState,
   sectionIds: ReadonlySet<number>,
@@ -190,10 +190,15 @@ export function sectionGoods(
     for (const [g, kg] of Object.entries(inv) as [GoodId, number][]) out[g] = (out[g] ?? 0) + kg;
   };
   for (const s of state.sections) if (sectionIds.has(s.id)) count(s.depot);
+  const garages = new Set<number>();
   for (const b of state.buildings) {
     if (!sectionIds.has(b.sectionId)) continue;
     count(b.input);
     count(b.output);
+    if (b.type === 'roverGarage') garages.add(b.id);
+  }
+  for (const { garageId, run } of state.haulers) {
+    if (run?.goodId && garages.has(garageId)) count({ [run.goodId]: run.kg });
   }
   for (const belt of state.belts) {
     if (!sectionIds.has(belt.sectionId)) continue;
