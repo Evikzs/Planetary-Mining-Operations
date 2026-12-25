@@ -21,6 +21,7 @@ import { listingOf, type Listing } from '../finance/shares';
 import { NEEDS } from '../people/needs';
 import type { GameState, SectionState } from '../state';
 import { worldOf } from '../world/luna';
+import { haulage } from './haulage';
 import {
   building,
   buildOrBuy,
@@ -93,7 +94,10 @@ const lifeSupport: OptionSource = (v) =>
     });
   });
 
-/** What a section keeps: two days of needs, a stock of raw ore for contracts, 48 h of inputs, materials. */
+/**
+ * What a section keeps: two days of needs, a stock of raw ore for contracts, 48 h of inputs, what
+ * its haulers take next door, and materials.
+ */
 function reserveKg(v: RivalView, sec: SectionState, g: GoodId): number {
   if (MATERIALS.has(g)) return Infinity;
   const r = v.residents.get(sec.id) ?? 0;
@@ -104,6 +108,9 @@ function reserveKg(v: RivalView, sec: SectionState, g: GoodId): number {
     if (b.sectionId !== sec.id || !b.recipeId) continue;
     const t = RECIPES[b.recipeId].inputs[g];
     if (t) keep += t * levelOutput(b.level) * 1000 * 48;
+  }
+  for (const r of v.state.haulRoutes) {
+    if (r.companyId === v.company.id && r.from === sec.id && r.goodId === g) keep += r.rule.kg;
   }
   return keep;
 }
@@ -572,6 +579,7 @@ export const OPTION_SOURCES: OptionSource[] = [
   researchPick,
   licences,
   training,
+  haulage,
 ];
 
 export type Dispatch = (state: GameState, cmd: Command, actor: CompanyId) => CommandResult;

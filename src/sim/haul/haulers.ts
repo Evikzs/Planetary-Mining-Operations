@@ -3,6 +3,7 @@ import { GOODS, type GoodId } from '../../data/goods';
 import { ROVER_SPEED } from '../../shared/scale';
 import { pay, shortFor } from '../build/cost';
 import { sectionState } from '../build/sections';
+import { TICKS_PER_DAY } from '../clock';
 import { fail, OK, type CommandResult } from '../commands';
 import { activeCompany, buildingOwner, PLAYER, sectionOwner, type CompanyId } from '../companies';
 import type { System } from '../engine';
@@ -12,7 +13,7 @@ import { add, take } from '../inventory';
 import { presentCrew, releaseSurplus } from '../people/jobs';
 import { isUnlocked, modifiersOf } from '../research/modifiers';
 import { newId, type Building, type GameState } from '../state';
-import { advanceRoads, haulPath, type HaulPath } from './roads';
+import { advanceRoads, haulPath, hubDistance, type HaulPath } from './roads';
 
 export type HaulerKind = 'rover' | 'drone';
 
@@ -69,6 +70,27 @@ export type RouteIssue = 'NO_HAULER' | 'NO_ROAD' | 'NO_PILOT' | 'NOTHING_TO_MOVE
 
 /** Haulers a garage has room for at its level. */
 export const haulerLimit = (level: number): number => HAUL.perGarage + level - 1;
+
+const fullLoadKg = (state: GameState, co: CompanyId, kind: HaulerKind): number =>
+  Math.round(HAUL[kind].kg * modifiersOf(state, co).haulers);
+
+/** Minutes of one trip, with the stop at its start. */
+function tripMinutes(state: GameState, co: CompanyId, kind: HaulerKind, length: number): number {
+  const speed = ROVER_SPEED * HAUL[kind].speed * modifiersOf(state, co).speed;
+  return HAUL.dwellMinutes + Math.ceil(length / speed);
+}
+
+/** What one hauler brings from a section next door in a day of full loads. */
+export function dailyLoadKg(
+  state: GameState,
+  co: CompanyId,
+  kind: HaulerKind,
+  from: number,
+  to: number,
+): number {
+  const roundTrip = 2 * tripMinutes(state, co, kind, hubDistance(state, from, to));
+  return (TICKS_PER_DAY / roundTrip) * fullLoadKg(state, co, kind);
+}
 
 const garageOf = (state: GameState, h: Hauler): Building =>
   state.buildings.find((b) => b.id === h.garageId)!;
@@ -225,7 +247,7 @@ function freePilots(state: GameState, garageId: number): number {
 /** What a hauler takes along from the source; 0 while the rule leaves too little for a trip. */
 function loadKg(state: GameState, route: HaulRoute, kind: HaulerKind): number {
   const { goodId, from, to, rule } = route;
-  const full = Math.round(HAUL[kind].kg * modifiersOf(state, route.companyId).haulers);
+  const full = fullLoadKg(state, route.companyId, kind);
   const stock = (id: number) => sectionState(state, id)!.depot[goodId] ?? 0;
   let kg: number;
   let trip = full;
@@ -291,8 +313,7 @@ function moveHauler(state: GameState, h: Hauler, now: number, events: SimEvent[]
   if (!route || !trip || typeof trip === 'string') return lands;
   const { hops, length, kg } = trip;
   take(sectionState(state, route.from)!.depot, route.goodId, kg);
-  const speed = ROVER_SPEED * HAUL[h.kind].speed * modifiersOf(state, route.companyId).speed;
-  const arriveTick = now + HAUL.dwellMinutes + Math.ceil(length / speed);
+  const arriveTick = now + tripMinutes(state, route.companyId, h.kind, length);
   h.run = { hops, departTick: now, arriveTick, goodId: kg > 0 ? route.goodId : null, kg };
   return true;
 }

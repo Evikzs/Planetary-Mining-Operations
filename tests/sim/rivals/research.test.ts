@@ -5,28 +5,21 @@ import { BRANCHES, NODE_IDS, NODES, type NodeId } from '../../../src/data/resear
 import { openLot } from '../../../src/sim/auctions';
 import { plotOccupied } from '../../../src/sim/build/construction';
 import { addBuilding, ownSection, sectionState } from '../../../src/sim/build/sections';
-import { fail, type Command } from '../../../src/sim/commands';
-import {
-  cashAccount,
-  companyOf,
-  PLAYER,
-  type Archetype,
-  type CompanyId,
-} from '../../../src/sim/companies';
-import { applyCommand, createGame, step } from '../../../src/sim/engine';
-import { cashIn, cashOut, openBooks } from '../../../src/sim/finance/books';
+import type { Command } from '../../../src/sim/commands';
+import { companyOf, PLAYER, type Archetype, type CompanyId } from '../../../src/sim/companies';
+import { applyCommand, step } from '../../../src/sim/engine';
+import { openBooks } from '../../../src/sim/finance/books';
 import { checkInvariants } from '../../../src/sim/invariants';
-import { balance } from '../../../src/sim/ledger';
 import { payrollCentsPerHour } from '../../../src/sim/people/payroll';
 import { addWorker } from '../../../src/sim/people/store';
 import { licenceTerms } from '../../../src/sim/research/patents';
 import { addPoints } from '../../../src/sim/research/research';
-import { decide } from '../../../src/sim/rivals/ai';
 import { view } from '../../../src/sim/rivals/options';
 import { labs, licenceGainCents, patentValueCents } from '../../../src/sim/rivals/research';
 import type { GameState } from '../../../src/sim/state';
 import { worldOf } from '../../../src/sim/world/luna';
 import { place, research } from '../../helpers/game';
+import { charterOf, contested, decision, setCash } from '../../helpers/rivals';
 
 /** The five rivals founded with the player, in id order. */
 const RIVAL: Record<Archetype, CompanyId> = {
@@ -37,24 +30,6 @@ const RIVAL: Record<Archetype, CompanyId> = {
   stateBacked: 5,
 };
 
-function founded(): GameState {
-  const s = createGame(42);
-  applyCommand(s, { t: 'foundCompany', name: 'Selene Rock Co', companionId: 'veteran' });
-  return s;
-}
-
-/** The commands of one decision that a rival carries out; those not allowed are refused. */
-function decision(s: GameState, co: CompanyId, allow?: Command['t'][]): Command[] {
-  const sent: Command[] = [];
-  decide(s, companyOf(s, co)!, (state, cmd, actor) => {
-    if (allow && !allow.includes(cmd.t)) return fail('NOT_OWNED');
-    const result = applyCommand(state, cmd, actor);
-    if (result.ok) sent.push(cmd);
-    return result;
-  });
-  return sent;
-}
-
 /** What a rival with some points picks next, `done` researched. */
 function pickOf(s: GameState, co: CompanyId, done: NodeId[] = []) {
   research(s, done, co);
@@ -62,19 +37,7 @@ function pickOf(s: GameState, co: CompanyId, done: NodeId[] = []) {
   return decision(s, co).flatMap((c) => (c.t === 'research' ? [c.nodeId] : []));
 }
 
-const charterOf = (s: GameState, co: CompanyId) => companyOf(s, co)!.charterSectionId;
-const cash = (s: GameState, co: CompanyId) => balance(s.ledger, cashAccount(co));
 const T1 = NODE_IDS.filter((id) => NODES[id].tier === 1);
-
-/** Leaves a company with this much cash. */
-function setCash(s: GameState, co: CompanyId, cents: number): void {
-  const now = cash(s, co);
-  if (now > cents) {
-    cashOut(s, co, now - cents, { to: 'expense', line: 'other' }, 'operating');
-  } else {
-    cashIn(s, co, cents - now, { to: 'revenue', line: 'other' }, 'operating');
-  }
-}
 
 /** Another section of the rival's own, away from every other company's. */
 function secondSection(s: GameState, co: CompanyId): number {
@@ -119,14 +82,14 @@ describe('rivals pick their research', () => {
       stateBacked: 'S4',
     };
     for (const [archetype, co] of Object.entries(RIVAL) as [Archetype, CompanyId][]) {
-      expect(pickOf(founded(), co), archetype).toEqual([first[archetype]]);
-      expect(pickOf(founded(), co, T1), archetype).toEqual([second[archetype]]);
+      expect(pickOf(contested(), co), archetype).toEqual([first[archetype]]);
+      expect(pickOf(contested(), co, T1), archetype).toEqual([second[archetype]]);
     }
   });
 
   it('ties go to the lower node, and a node somebody holds is left alone', () => {
     // The expander weighs X3, X5 and E2 the same once X4 is taken.
-    const s = founded();
+    const s = contested();
     research(s, ['X1'], 5);
     addPoints(s, 5, 700, 0, []);
     expect(applyCommand(s, { t: 'research', nodeId: 'X4' }, 5)).toEqual({ ok: true });
@@ -135,7 +98,7 @@ describe('rivals pick their research', () => {
   });
 
   it('a rival without labs or points picks nothing', () => {
-    const s = founded();
+    const s = contested();
     expect(decision(s, 1).some((c) => c.t === 'research')).toBe(false);
   });
 });
@@ -147,7 +110,7 @@ describe('rivals build labs', () => {
 
   /** Rival 1 with goods for any build and a mine at home. */
   function rich(cents = 100_000_000): { s: GameState; home: number } {
-    const s = founded();
+    const s = contested();
     const home = charterOf(s, 1);
     for (const g of ['prefabStructures', 'machinery', 'electronics', 'solarPanels'] as const) {
       sectionState(s, home)!.depot[g] = 500_000;
@@ -229,7 +192,7 @@ describe('rivals build labs', () => {
 describe('rivals buy licences', () => {
   /** Rival 5 holds X4; rival 1 has one mine at work. */
   function sorted(): GameState {
-    const s = founded();
+    const s = contested();
     research(s, ['X1'], 5);
     addPoints(s, 5, 700, 0, []);
     applyCommand(s, { t: 'research', nodeId: 'X4' }, 5);
@@ -312,7 +275,7 @@ describe('rivals buy licences', () => {
 
 describe('the race', () => {
   it('sixty days on seed 42 bring rivals patents', { timeout: 60_000 }, () => {
-    const s = founded();
+    const s = contested();
     for (let h = 0; h < 60 * 24; h++) step(s, { mode: 'coarse' });
     const held = s.patents.filter((p) => !p.expired && p.holder !== null && p.holder !== PLAYER);
     expect(held.length).toBeGreaterThanOrEqual(2);

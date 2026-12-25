@@ -1,5 +1,10 @@
 import { scaledCost } from '../../data/balance';
-import { BUILDINGS, type BuildingTypeId, type RecipeId } from '../../data/buildings';
+import {
+  BUILDINGS,
+  type BuildingDef,
+  type BuildingTypeId,
+  type RecipeId,
+} from '../../data/buildings';
 import { ARCHETYPES, type ArchetypeWeights } from '../../data/companies';
 import type { GoodId } from '../../data/goods';
 import type { Command } from '../commands';
@@ -180,7 +185,31 @@ export const spareCrew = (v: RivalView) =>
 export const costOf = (v: RivalView, type: BuildingTypeId) =>
   scaledCost(BUILDINGS[type].cost, modifiersOf(v.state, v.company.id).build);
 
-/** A build when the depot holds its materials; else a limit buy of the first one short. */
+/** An option when the section's depot holds its materials; else a limit buy of the first one short. */
+export function orBuy(
+  v: RivalView,
+  sectionId: number,
+  { materials }: BuildingDef['cost'],
+  option: Option,
+  why: string,
+): Option | null {
+  const depot = v.sections.find((s) => s.id === sectionId)!.depot;
+  const short = (Object.entries(materials) as [GoodId, number][])
+    .map(([g, t]) => [g, Math.round(t * 1000) - (depot[g] ?? 0)] as const)
+    .find(([, kg]) => kg > 0);
+  if (!short) return option;
+  const [g, kg] = short;
+  if (pending(v, sectionId, g, 'buy') > 0) return null;
+  const qty = tonnes(kg);
+  return {
+    cmd: buy(sectionId, g, qty, Math.round(v.state.market[g].lastCents * 1.2)),
+    utility: option.utility * 0.9,
+    why: `materials ${why}`,
+    costCents: goodValueCents(v.state, g, qty),
+  };
+}
+
+/** A build, or a buy of what it lacks. */
 export function buildOrBuy(
   v: RivalView,
   plot: Plot,
@@ -190,26 +219,12 @@ export function buildOrBuy(
   why: string,
 ): Option | null {
   const cost = costOf(v, type);
-  const depot = v.sections.find((s) => s.id === plot.sectionId)!.depot;
-  const short = (Object.entries(cost.materials) as [GoodId, number][])
-    .map(([g, t]) => [g, Math.round(t * 1000) - (depot[g] ?? 0)] as const)
-    .find(([, kg]) => kg > 0);
-  if (!short) {
-    return {
-      cmd: { t: 'build', plotId: plot.id, type, recipeId: recipeId ?? undefined },
-      utility,
-      why: `${why} ${plot.id}`,
-      costCents: cost.cents,
-      crew: crewOf(type),
-    };
-  }
-  const [g, kg] = short;
-  if (pending(v, plot.sectionId, g, 'buy') > 0) return null;
-  const qty = tonnes(kg);
-  return {
-    cmd: buy(plot.sectionId, g, qty, Math.round(v.state.market[g].lastCents * 1.2)),
-    utility: utility * 0.9,
-    why: `materials ${why}`,
-    costCents: goodValueCents(v.state, g, qty),
+  const option: Option = {
+    cmd: { t: 'build', plotId: plot.id, type, recipeId: recipeId ?? undefined },
+    utility,
+    why: `${why} ${plot.id}`,
+    costCents: cost.cents,
+    crew: crewOf(type),
   };
+  return orBuy(v, plot.sectionId, cost, option, why);
 }

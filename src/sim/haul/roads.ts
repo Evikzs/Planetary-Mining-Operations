@@ -19,7 +19,7 @@ export function haulPoints(
   return arc(hubDir(state, a), hubDir(state, b), worldOf(state).radius, 0.5);
 }
 
-const hubDistance = (state: GameState, a: number, b: number): number =>
+export const hubDistance = (state: GameState, a: number, b: number): number =>
   angleBetween(hubDir(state, a), hubDir(state, b)) * worldOf(state).radius;
 
 export function roadBetween(state: GameState, x: number, y: number): HaulRoad | undefined {
