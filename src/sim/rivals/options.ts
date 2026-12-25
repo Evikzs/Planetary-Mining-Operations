@@ -95,7 +95,7 @@ export function view(state: GameState, company: CompanyState): RivalView {
     labPlot = freePlots.findLast((p) => p.sectionId === home && p.kind === 'build');
     freePlots = freePlots.filter((p) => p !== labPlot);
   }
-  const labour = labourBySection(state);
+  const labour = labourBySection(state, buildings);
   const short = new Map(
     sections.map(({ id }) => [id, jobsLacking(labour.get(id)!) + (residents.get(id) ?? 0)]),
   );

@@ -28,13 +28,14 @@ export const training: OptionSource = (v) => {
   const labs = new Set(
     v.buildings.filter((b) => LAB_RP_PER_HOUR[b.type] !== undefined).map((b) => b.id),
   );
+  if (!labs.size || state.training.some((c) => c.companyId === company.id)) return [];
   let lowest = -1;
   for (let i = 0; i < p.count; i++) {
     if (!labs.has(p.job[i]!) || p.skill[i] !== SKILL_CODE.scientist) continue;
     if (p.level[i]! >= TRAINING.maxLevel) continue;
     if (lowest < 0 || p.level[i]! < p.level[lowest]!) lowest = i;
   }
-  if (lowest < 0 || state.training.some((c) => c.companyId === company.id)) return [];
+  if (lowest < 0) return [];
   const centre = v.buildings.find((b) => b.type === 'trainingCentre');
   if (!centre) {
     const plot = plotFor(v, null, 'build');

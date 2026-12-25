@@ -35,13 +35,16 @@ export interface Labour {
 }
 
 /** The labour of every section: people work only in the section they live in. */
-export function labourBySection(state: GameState): Map<number, Labour> {
+export function labourBySection(
+  state: GameState,
+  buildings = state.buildings,
+): Map<number, Labour> {
   const bySection = new Map<number, Labour>();
   for (const s of state.sections) {
     bySection.set(s.id, { jobs: perSkill(() => 0), people: perSkill(() => 0) });
   }
   const sectionOf = new Map<number, number>();
-  for (const b of state.buildings) {
+  for (const b of buildings) {
     sectionOf.set(b.id, b.sectionId);
     const jobs = bySection.get(b.sectionId)?.jobs;
     if (!jobs) continue;
