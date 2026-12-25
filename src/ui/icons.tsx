@@ -4,6 +4,7 @@ const PATHS = {
   build: 'M3 21h18M5 21V10l7-5 7 5v11M9 21v-6h6v6',
   people:
     'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20a6 6 0 0 1 12 0M17 11.5a2.5 2.5 0 1 0 0-5M15.5 14.5c3 0 5.5 2.2 5.5 5.5',
+  research: 'M9 3h6M10 3v6l-5.2 9a2 2 0 0 0 1.7 3h11a2 2 0 0 0 1.7-3L14 9V3M7.6 15h8.8',
   trade: 'M4 18l5-6 4 3 7-9M15 6h5v5',
   contracts: 'M6 3h12v18H6zM9 8h6M9 12h6M9 16h3',
   finance: 'M4 20h16M6 16v-4M10 16V8M14 16v-6M18 16V5',

@@ -28,7 +28,7 @@ export type NodeStatus =
 const known = (id: ResearchId): boolean => Object.hasOwn(isRepeat(id) ? REPEATS : NODES, id);
 
 /** The nodes one stands on; a repeatable stands on its whole branch. */
-const needsOf = (id: ResearchId): NodeId[] =>
+export const needsOf = (id: ResearchId): NodeId[] =>
   isRepeat(id) ? NODE_IDS.filter((n) => NODES[n].branch === REPEATS[id].branch) : NODES[id].needs;
 
 /** Points a node, or the next level of a repeatable, takes in all. */

@@ -12,6 +12,7 @@ import { CodexTab } from '../tabs/CodexTab';
 import { ContractsTab } from '../tabs/ContractsTab';
 import { FinanceTab } from '../tabs/FinanceTab';
 import { PeopleTab } from '../tabs/PeopleTab';
+import { ResearchTab } from '../tabs/ResearchTab';
 import { SettingsTab } from '../tabs/SettingsTab';
 import { TradeTab } from '../tabs/TradeTab';
 import { AlertsList, alertsOpen } from './Alerts';
@@ -33,6 +34,7 @@ import type { Speed } from '../../worker/protocol';
 const TAB_BODY: Record<TabId, () => ComponentChildren> = {
   build: () => <BuildTab />,
   people: () => <PeopleTab />,
+  research: () => <ResearchTab />,
   trade: () => <TradeTab />,
   finance: () => <FinanceTab />,
   contracts: () => <ContractsTab />,
@@ -105,12 +107,13 @@ function TabPanel() {
 export function Shell({ flags }: { flags: DebugFlags }) {
   useShortcuts();
   const snap = ui.value;
+  const tab = TABS.find((t) => t.id === activeTab.value);
   // Until the company exists, the founding screen is all there is over the turning Moon.
   return (
     <div
       class="shell"
       data-testid="app"
-      data-panel={activeTab.value ? 'open' : 'closed'}
+      data-panel={tab ? (tab.wide ? 'wide' : 'open') : 'closed'}
       style={{ '--ui-scale': String(uiScale.value) }}
     >
       <MapCanvas flags={flags} />

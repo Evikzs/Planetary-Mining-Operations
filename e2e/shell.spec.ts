@@ -5,7 +5,17 @@ test('the rail shows every tab', async ({ page }) => {
   await gotoGame(page);
   await foundCompany(page);
   const rail = page.getByTestId('tab-rail');
-  for (const label of ['Build', 'People', 'Trade', 'Finance', 'Contracts', 'Codex', 'Settings']) {
+  const labels = [
+    'Build',
+    'People',
+    'Research',
+    'Trade',
+    'Finance',
+    'Contracts',
+    'Codex',
+    'Settings',
+  ];
+  for (const label of labels) {
     await expect(rail.getByRole('button', { name: label })).toBeVisible();
   }
 });

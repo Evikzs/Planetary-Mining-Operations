@@ -59,6 +59,10 @@ h3 {
   font-variant-numeric: tabular-nums;
 }
 
+.money {
+  white-space: nowrap;
+}
+
 [hidden] {
   display: none !important;
 }
@@ -1034,6 +1038,34 @@ h3 {
 .shell[data-panel='open'] .map-filters,
 .shell[data-panel='open'] .map-legend {
   left: 480px;
+}
+
+/* A wide panel takes the map's place: what belongs to the map waits under it, out of reach of
+   the keyboard too. The companion speaks from the far corner, and only when there is a line. */
+.shell[data-panel='wide'] .panel {
+  right: 16px;
+  width: auto;
+  background: var(--pit);
+}
+
+.shell[data-panel='wide'] .panel .body {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.shell[data-panel='wide']
+  :is(.map-filters, .map-legend, .gauge, .compass, .context-panel, .companion:not(:has(.speech))) {
+  display: none;
+}
+
+.shell[data-panel='wide'] .companion {
+  right: 34px;
+  left: auto;
+}
+
+.shell[data-panel='wide'] .speech {
+  background: var(--pit);
 }
 
 /* The depth gauge: a borehole log. Each rock layer is one scale of the view. */
@@ -2131,6 +2163,224 @@ select option {
 
 .speech-actions .action.quiet {
   margin-top: 0;
+}
+
+/* Research: what the labs do now, then the chart, six logged cores side by side. */
+.research-tab {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.research-tab .error:not(:empty) {
+  margin: 0 0 var(--space-2);
+}
+
+.research-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-6);
+}
+
+.in-work {
+  flex: 0 1 400px;
+  min-width: 220px;
+}
+
+.in-work h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 17px;
+}
+
+.in-work .meta {
+  margin: 6px 0 0;
+}
+
+.readings {
+  display: flex;
+  gap: var(--space-5);
+  margin: 0;
+}
+
+.readings dd {
+  margin: 1px 0 0;
+  white-space: nowrap;
+}
+
+.drop {
+  flex: none;
+  display: grid;
+  place-items: center;
+  padding: 3px;
+  border: 0;
+  background: none;
+  color: var(--dust);
+}
+
+.drop:hover {
+  color: var(--hazard);
+}
+
+.queue {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 28px;
+  margin: var(--space-3) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 4px 2px 10px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-control);
+  font-size: 13px;
+}
+
+.chart {
+  --branch-name: 34px;
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(172px, 1fr));
+  gap: 0 10px;
+  margin: 0 -18px -18px;
+  padding: 0 18px 18px;
+  overflow: auto;
+  scroll-padding-top: calc(var(--branch-name) + 8px);
+  border-top: 1px solid var(--hair);
+  scrollbar-width: thin;
+  scrollbar-color: var(--hair) transparent;
+}
+
+.chart section {
+  display: grid;
+  grid-row: 1 / -1;
+  grid-template: subgrid / calc(var(--lanes) * 6px) minmax(0, 1fr);
+}
+
+/* The branch names stay while the cores scroll. */
+.chart h3 {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  grid-area: 1 / 1 / -1 / -1;
+  align-self: start;
+  height: var(--branch-name);
+  background: var(--pit);
+  font-size: 16px;
+  line-height: var(--branch-name);
+}
+
+/* A new tier starts at the same depth in every core. */
+.stratum {
+  grid-column: 1 / -1;
+  align-self: start;
+  border-top: 1px solid var(--faint);
+}
+
+.link {
+  grid-column: 1;
+  margin: 23px -3px -15px calc((var(--lanes) - 1 - var(--lane)) * 6px);
+  border: solid color-mix(in srgb, var(--brass) 32%, var(--pit));
+  border-width: 1px 0 1px 1px;
+  border-radius: 4px 0 0 4px;
+}
+
+.link[data-met='true'] {
+  border-color: var(--brass);
+}
+
+.node {
+  position: relative;
+  grid-column: 2;
+  padding: 10px 0 14px 16px;
+}
+
+/* The sample on the line: filled once the company has the node. */
+.node::before {
+  content: '';
+  position: absolute;
+  top: 14px;
+  left: 0;
+  width: 9px;
+  height: 9px;
+  transform: rotate(45deg);
+  border: 1.5px solid var(--mark, var(--dust));
+  background: var(--fill, var(--pit));
+}
+
+.node h4 {
+  margin: 0;
+  font: 600 14px/1.3 var(--font-text);
+}
+
+.node p {
+  margin: 2px 0 0;
+  font-size: 13px;
+}
+
+.node .state {
+  color: var(--mark, var(--dust));
+}
+
+.node[data-status='done'] {
+  --mark: var(--verdant);
+  --fill: var(--verdant);
+}
+
+.node[data-status='licensed'] {
+  --mark: var(--brass);
+  --fill: var(--brass);
+}
+
+.node[data-status='active'] {
+  --mark: var(--lamp);
+  --fill: var(--lamp);
+}
+
+.node[data-status='queued'] {
+  --mark: var(--lamp);
+}
+
+.node[data-status='available'] {
+  --mark: var(--chalk);
+}
+
+.node[data-status='patented'] {
+  --mark: var(--hazard);
+}
+
+.node[data-status='locked'] {
+  color: var(--dust);
+}
+
+/* Points a node already has, though the labs work on another. */
+.node:not([data-status='active']) .bar span {
+  background: var(--dust);
+  box-shadow: none;
+}
+
+.node-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.node-actions .action.quiet {
+  min-height: 28px;
+  margin-top: var(--space-2);
+  padding: 4px 7px;
+  font-size: 13px;
 }
 
 /* Codex: an index of entries, and the open entry above it. */

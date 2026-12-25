@@ -1,11 +1,22 @@
 import { signal } from '@preact/signals';
 import type { IconName } from '../icons';
 
-export type TabId = 'build' | 'people' | 'trade' | 'finance' | 'contracts' | 'codex' | 'settings';
+export type TabId =
+  'build' | 'people' | 'research' | 'trade' | 'finance' | 'contracts' | 'codex' | 'settings';
 
-export const TABS: { id: TabId; label: string; key: string; icon: IconName }[] = [
+export interface Tab {
+  id: TabId;
+  label: string;
+  key: string;
+  icon: IconName;
+  /** Its panel takes the whole width beside the rail. */
+  wide?: true;
+}
+
+export const TABS: Tab[] = [
   { id: 'build', label: 'Build', key: 'b', icon: 'build' },
   { id: 'people', label: 'People', key: 'p', icon: 'people' },
+  { id: 'research', label: 'Research', key: 'r', icon: 'research', wide: true },
   { id: 'trade', label: 'Trade', key: 't', icon: 'trade' },
   { id: 'finance', label: 'Finance', key: 'f', icon: 'finance' },
   { id: 'contracts', label: 'Contracts', key: 'c', icon: 'contracts' },
