@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { makeBenchState, makeRivalBenchState } from '../../bot/scenes';
 import { openLot } from '../../src/sim/auctions';
+import type { BuildingTypeId } from '../../src/data/buildings';
+import { rpPerHour } from '../../src/sim/research/research';
 import { addTestCompany } from '../helpers/companies';
+import { place, run, staff } from '../helpers/game';
 import { ownersByBuilding, PLAYER } from '../../src/sim/companies';
 import { applyCommand, createGame, step } from '../../src/sim/engine';
 import type { Contract } from '../../src/sim/contracts/contracts';
@@ -231,6 +234,24 @@ describe('views', () => {
     }
     expect(n).toBeGreaterThan(0);
     expect(row.avgMorale).toBeCloseTo(sum / n, 9);
+  });
+
+  it('labs, clinics and training centres tell what they give now', () => {
+    const s = founded();
+    for (let i = 0; i < 4; i++) staff(s, place(s, 'solarArray'));
+    const lab = place(s, 'researchLab');
+    const clinic = place(s, 'clinic');
+    place(s, 'trainingCentre', { level: 2 });
+    staff(s, lab);
+    staff(s, clinic);
+    run(s, 1);
+    const snap = buildUiSnapshot(s);
+    const gives = (type: BuildingTypeId) => snap.buildings.find((b) => b.type === type)!.service;
+    expect(gives('researchLab')).toBeGreaterThan(0);
+    expect(gives('researchLab')).toBe(rpPerHour(s, PLAYER).plain);
+    expect(gives('clinic')).toBe(120);
+    expect(gives('trainingCentre')).toBe(8);
+    expect(gives('solarArray')).toBeNull();
   });
 
   it('queryPeople pages and filters workers', () => {

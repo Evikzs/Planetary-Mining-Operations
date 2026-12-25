@@ -129,6 +129,19 @@ export const TRAINING = {
   retrainDays: 2,
 } as const;
 
+/** The fee of a course for a worker of this level, and its hours with a full staff. */
+export function courseTerms(
+  level: number,
+  to: 'level' | Skill,
+  factor: number,
+): { cents: number; hours: number } {
+  const [cents, days] =
+    to === 'level'
+      ? [TRAINING.levelCents * level, TRAINING.levelDays * level]
+      : [TRAINING.retrainCents, TRAINING.retrainDays];
+  return { cents: Math.round(cents * factor), hours: 24 * days * factor };
+}
+
 /** What the road tool takes for each new grid cell, a quarter of a unit. */
 export const ROAD_CENTS_PER_CELL = 7_500;
 

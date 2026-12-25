@@ -24,6 +24,7 @@ import {
   effectText,
   linksOf,
   listed,
+  owned,
   queueable,
   standing,
   stateText,
@@ -201,9 +202,6 @@ function Actions({ node, chart }: { node: NodeView; chart: Chart }) {
     </div>
   );
 }
-
-const owned = (r: ResearchView, id: ResearchId): boolean =>
-  r.nodes.some((n) => n.id === id && (n.status === 'done' || n.status === 'licensed'));
 
 function Node({ node, chart }: { node: NodeView; chart: Chart }) {
   const { id, status } = node;

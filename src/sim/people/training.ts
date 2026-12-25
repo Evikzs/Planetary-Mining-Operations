@@ -1,4 +1,4 @@
-import { levelOutput, TRAINING } from '../../data/balance';
+import { courseTerms, levelOutput, TRAINING } from '../../data/balance';
 import type { Skill } from '../../data/buildings';
 import { sectionState } from '../build/sections';
 import { fail, OK, type Command, type CommandError, type CommandResult } from '../commands';
@@ -21,21 +21,6 @@ export interface Course {
   hoursLeft: number;
   /** The fee is due once, when the course first starts. */
   paid: boolean;
-}
-
-/** The fee of a course for a worker of this level, and its hours at a full staff. */
-export function courseTerms(
-  state: GameState,
-  co: CompanyId,
-  level: number,
-  to: Course['to'],
-): { cents: number; hours: number } {
-  const { training } = modifiersOf(state, co);
-  const [cents, days] =
-    to === 'level'
-      ? [TRAINING.levelCents * level, TRAINING.levelDays * level]
-      : [TRAINING.retrainCents, TRAINING.retrainDays];
-  return { cents: Math.round(cents * training), hours: 24 * days * training };
 }
 
 /** Trainees a centre has room for at its level. */
@@ -67,13 +52,14 @@ export function train(
   };
   const learners = chosen.filter((i) => !refusal(i));
   if (!learners.length) return fail(refusal(chosen[0]!)!);
+  const factor = modifiersOf(state, actor).training;
   for (const i of learners) {
     state.training.push({
       workerId: p.id[i]!,
       companyId: actor,
       to,
       centreId: null,
-      hoursLeft: courseTerms(state, actor, p.level[i]!, to).hours,
+      hoursLeft: courseTerms(p.level[i]!, to, factor).hours,
       paid: false,
     });
   }
@@ -131,7 +117,11 @@ function start(state: GameState, c: Course, centreId: number): boolean {
   const p = state.people;
   const i = indexOfId(p, c.workerId);
   if (!c.paid) {
-    const { cents, hours } = courseTerms(state, c.companyId, p.level[i]!, c.to);
+    const { cents, hours } = courseTerms(
+      p.level[i]!,
+      c.to,
+      modifiersOf(state, c.companyId).training,
+    );
     const fee = { to: 'expense', line: 'fees' } as const;
     if (!cashOut(state, c.companyId, cents, fee, 'operating')) return false;
     c.paid = true;

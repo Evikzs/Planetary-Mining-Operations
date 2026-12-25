@@ -1,7 +1,7 @@
-import { CARE, LAB_RP_PER_HOUR, TRAINING } from '../../data/balance';
+import { CARE, courseTerms, LAB_RP_PER_HOUR, TRAINING } from '../../data/balance';
 import { CARE_NEEDS } from '../people/care';
 import { SKILL_CODE } from '../people/store';
-import { courseTerms } from '../people/training';
+import { modifiersOf } from '../research/modifiers';
 import { buildOrBuy, plotFor, type OptionSource } from './options';
 
 /** Care is worth little to production: it waits for homes, and goes ahead of an average build. */
@@ -49,7 +49,8 @@ export const training: OptionSource = (v) => {
       cmd: { t: 'train', workerIds: [p.id[lowest]!], to: 'level' },
       utility: TRAINING_UTILITY,
       why: 'train a scientist',
-      costCents: courseTerms(state, company.id, p.level[lowest]!, 'level').cents,
+      costCents: courseTerms(p.level[lowest]!, 'level', modifiersOf(state, company.id).training)
+        .cents,
     },
   ];
 };

@@ -26,6 +26,7 @@ import type { HaulerKind, HaulRun } from './haul/haulers';
 import { haulPoints } from './haul/roads';
 import { haulageView, type HaulageView } from './haul/view';
 import { presentCrew, slotsPerShift, staffing } from './people/jobs';
+import { residentsServed } from './people/care';
 import type { NeedsMet } from './people/needs';
 import { trainingSeats, type Course } from './people/training';
 import { indexOfId, SKILL_CODE, SKILL_OF, workerName } from './people/store';
@@ -71,6 +72,7 @@ import {
 } from './finance/statements';
 import type { NewsItem } from './news';
 import { modifiersOf } from './research/modifiers';
+import { labPoints } from './research/research';
 import { researchView, type ResearchView } from './research/view';
 import type { BeatId, HintCategory } from './story/beats';
 import { currentLine } from './story/story';
@@ -234,6 +236,9 @@ export interface UiSnapshot {
     outputTph: Partial<Record<GoodId, number>>;
     recipeId: RecipeId | null;
     priority: Priority;
+    /** What a lab makes in points an hour, how many people a clinic or a recreation centre can
+     * look after now, or the seats of a training centre; null for the rest. */
+    service: number | null;
     /** Its belt to the depot, and those straight to other buildings. */
     belts: { id: number; targetId: number | null; waypoints: number }[];
     /** Buildings a new direct belt could feed. */
@@ -266,8 +271,9 @@ export interface UiSnapshot {
   };
   alerts: Alert[];
   wageLevel: CompanyState['wageLevel'];
-  /** Seats in the player's training centres, and the workers who have or want one. */
-  training: { seats: number; taken: number; waiting: number };
+  /** Seats in the player's training centres, the workers who have or want one, and the factor
+   * on the fee and the time of a course. */
+  training: { seats: number; taken: number; waiting: number; factor: number };
   haulage: HaulageView;
   companies: CompanySummary[];
   /** Null before founding. */
@@ -295,6 +301,8 @@ export interface PeopleFilter {
   skill?: Skill;
   morale?: MoraleBand;
   workerId?: number;
+  /** Only those with a course, in the order of the queue; no other filter goes with it. */
+  training?: true;
 }
 
 export interface PeopleRow {
@@ -314,6 +322,21 @@ export interface PeopleRow {
 }
 
 const isSite = (b: Building) => b.type === 'contractSite';
+
+function serviceOf(state: GameState, b: Building): number | null {
+  switch (b.type) {
+    case 'researchLab':
+    case 'patentLab':
+      return labPoints(state, b);
+    case 'clinic':
+    case 'recreationCentre':
+      return residentsServed(state, b);
+    case 'trainingCentre':
+      return trainingSeats(b);
+    default:
+      return null;
+  }
+}
 
 /** Everything the world view shows except construction progress, as a comparable string. */
 export function worldSignature(state: GameState): string {
@@ -598,6 +621,7 @@ export function buildUiSnapshot(state: GameState): UiSnapshot {
           outputTph,
           recipeId: b.recipeId,
           priority: b.priority,
+          service: serviceOf(state, b),
           belts: belts.map(({ id, targetId, waypoints }) => ({
             id,
             targetId: targetId ?? null,
@@ -701,7 +725,8 @@ function trainingView(state: GameState, owners: Map<number, CompanyId>): UiSnaps
   }
   const mine = state.training.filter((c) => c.companyId === PLAYER);
   const waiting = mine.filter((c) => c.centreId === null).length;
-  return { seats, taken: mine.length - waiting, waiting };
+  const factor = modifiersOf(state, PLAYER).training;
+  return { seats, taken: mine.length - waiting, waiting, factor };
 }
 
 /** One page of the workforce, filtered by home section, skill, morale band or worker id. */
@@ -713,9 +738,14 @@ export function queryPeople(
 ): { total: number; rows: PeopleRow[] } {
   const p = state.people;
   const byId = new Map(state.buildings.map((b) => [b.id, b]));
-  const matches: number[] = [];
   const owners = ownersByBuilding(state);
-  for (let i = 0; i < p.count; i++) {
+  const matches = filter.training
+    ? state.training
+        .filter((c) => c.companyId === PLAYER)
+        .map((c) => indexOfId(p, c.workerId))
+        .filter((i) => i >= 0)
+    : [];
+  for (let i = 0; i < p.count && !filter.training; i++) {
     if (owners.get(p.home[i]!) !== PLAYER) continue;
     const home = byId.get(p.home[i]!);
     if (filter.sectionId !== undefined && home?.sectionId !== filter.sectionId) continue;

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { courseTerms } from '../../../src/data/balance';
 import type { Skill } from '../../../src/data/buildings';
 import { ownSection, sectionState } from '../../../src/sim/build/sections';
 import type { Command } from '../../../src/sim/commands';
@@ -10,7 +11,7 @@ import { balance } from '../../../src/sim/ledger';
 import { staffing } from '../../../src/sim/people/jobs';
 import { payrollCentsPerHour } from '../../../src/sim/people/payroll';
 import { addWorker, indexOfId, SKILL_CODE, SKILL_OF } from '../../../src/sim/people/store';
-import { courseTerms, trainingSeats } from '../../../src/sim/people/training';
+import { trainingSeats } from '../../../src/sim/people/training';
 import { view } from '../../../src/sim/rivals/options';
 import { training } from '../../../src/sim/rivals/people';
 import type { Building, GameState } from '../../../src/sim/state';
@@ -79,20 +80,19 @@ const train = (s: GameState, workerIds: number[], to: 'level' | Skill = 'level')
 
 describe('the terms of a course', () => {
   it('a level costs LM 1,000 and a day for each level already held', () => {
-    const s = founded();
-    expect(courseTerms(s, PLAYER, 1, 'level')).toEqual({ cents: 100_000, hours: 24 });
-    expect(courseTerms(s, PLAYER, 3, 'level')).toEqual({ cents: 300_000, hours: 72 });
+    expect(courseTerms(1, 'level', 1)).toEqual({ cents: 100_000, hours: 24 });
+    expect(courseTerms(3, 'level', 1)).toEqual({ cents: 300_000, hours: 72 });
   });
 
   it('retraining costs LM 2,500 and two days at any level', () => {
-    const s = founded();
-    expect(courseTerms(s, PLAYER, 4, 'scientist')).toEqual({ cents: 250_000, hours: 48 });
+    expect(courseTerms(4, 'scientist', 1)).toEqual({ cents: 250_000, hours: 48 });
   });
 
   it('S3 and S6 cut the fee and the time', () => {
     const s = founded();
     research(s, ['S3', 'S6']);
-    const { cents, hours } = courseTerms(s, PLAYER, 2, 'level');
+    const { factor } = buildUiSnapshot(s).training;
+    const { cents, hours } = courseTerms(2, 'level', factor);
     expect(cents).toBe(105_000);
     expect(hours).toBeCloseTo(48 * 0.75 * 0.7, 9);
   });
@@ -457,15 +457,20 @@ describe('commands', () => {
 describe('views', () => {
   it('the page sees who is in training, who waits, and the seats', () => {
     const { s } = school();
-    expect(buildUiSnapshot(s).training).toEqual({ seats: 6, taken: 0, waiting: 0 });
+    expect(buildUiSnapshot(s).training).toEqual({ seats: 6, taken: 0, waiting: 0, factor: 1 });
     const ids = Array.from({ length: 7 }, () => hire(s, 'miner'));
     train(s, ids);
     run(s, 1);
-    expect(buildUiSnapshot(s).training).toEqual({ seats: 6, taken: 6, waiting: 1 });
+    expect(buildUiSnapshot(s).training).toMatchObject({ seats: 6, taken: 6, waiting: 1 });
     const row = (workerId: number) => queryPeople(s, { workerId }, 0, 1).rows[0]!;
     expect(row(ids[0]!).course).toEqual({ to: 'level', hoursLeft: 24, waiting: false });
     expect(row(ids[6]!).course).toEqual({ to: 'level', hoursLeft: 24, waiting: true });
     expect(row(s.people.id[0]!).course).toBeNull();
+    // The queue on its own, in its order; a rival's trainees stay out of it.
+    s.training.push({ ...s.training[0]!, companyId: 1 });
+    const queue = queryPeople(s, { training: true }, 1, 3);
+    expect(queue.total).toBe(7);
+    expect(queue.rows.map((r) => r.id)).toEqual(ids.slice(1, 4));
   });
 });
 

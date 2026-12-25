@@ -17,8 +17,8 @@ import { activeCompany, buildingOwner, companyOf, PLAYER, type CompanyId } from 
 import type { System } from '../engine';
 import type { SimEvent } from '../events';
 import { staffing, workforceProductivity } from '../people/jobs';
-import { busy, type GameState } from '../state';
-import { hasNode, modifiersOf } from './modifiers';
+import { busy, type Building, type GameState } from '../state';
+import { hasNode, modifiersAt } from './modifiers';
 import { expirePatents, grantPatent, payRoyalties } from './patents';
 import { patentOn, type ResearchState } from './state';
 
@@ -144,21 +144,26 @@ export function addPoints(
   }
 }
 
+/** Points a lab makes in an hour with the crew and the power it has now. */
+export function labPoints(state: GameState, b: Building): number {
+  const base = LAB_RP_PER_HOUR[b.type];
+  if (base === undefined || busy(b)) return 0;
+  return (
+    base *
+    levelOutput(b.level) *
+    staffing(state, b) *
+    workforceProductivity(state, b) *
+    (sectionState(state, b.sectionId)?.power.factor ?? 1) *
+    modifiersAt(state, b.sectionId).research
+  );
+}
+
 /** Points a company's labs make in the hour ahead, as they are staffed now. */
 export function rpPerHour(state: GameState, co: CompanyId): { plain: number; patent: number } {
   const rate = { plain: 0, patent: 0 };
-  const { research } = modifiersOf(state, co);
   for (const b of state.buildings) {
-    const base = LAB_RP_PER_HOUR[b.type];
-    if (base === undefined || busy(b)) continue;
-    if (buildingOwner(state, b) !== co) continue;
-    rate[b.type === 'patentLab' ? 'patent' : 'plain'] +=
-      base *
-      levelOutput(b.level) *
-      staffing(state, b) *
-      workforceProductivity(state, b) *
-      (sectionState(state, b.sectionId)?.power.factor ?? 1) *
-      research;
+    if (LAB_RP_PER_HOUR[b.type] === undefined || buildingOwner(state, b) !== co) continue;
+    rate[b.type === 'patentLab' ? 'patent' : 'plain'] += labPoints(state, b);
   }
   return rate;
 }

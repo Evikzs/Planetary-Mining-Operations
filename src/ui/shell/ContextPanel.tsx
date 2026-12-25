@@ -1,6 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import { gameRenderer, motion, selection, ui, world } from '../../client/store';
-import { BUILDINGS, RECIPES, SKILLS } from '../../data/buildings';
+import { CARE } from '../../data/balance';
+import { BUILDINGS, RECIPES, SKILLS, type BuildingTypeId } from '../../data/buildings';
 import {
   BUILDING_ROLE,
   BUILDING_STATUS,
@@ -18,9 +19,9 @@ import { PLAYER } from '../../sim/companies';
 import type { Inventory } from '../../sim/inventory';
 import type { UiSnapshot, WorldView } from '../../sim/views';
 import { AuctionPanel, OpenAuction } from '../components/AuctionPanel';
-import { formatGameDuration, formatMass } from '../format';
+import { formatGameDuration, formatMass, formatNumber } from '../format';
 import { Icon } from '../icons';
-import { activeTab } from './tabs';
+import { activeTab, type TabId } from './tabs';
 
 interface Fact {
   label: string;
@@ -44,6 +45,29 @@ const PLOT_ROLE: Record<string, string> = {
   deposit: 'A seam close to the surface. A mine, a drill or a scoop can work it.',
   public: 'Ground the Lunar Authority keeps for public works.',
 };
+
+interface Service {
+  label: string;
+  decimals: number;
+  /** The tab where the player puts it to use. */
+  use?: { tab: TabId; label: string };
+}
+
+const LAB: Service = {
+  label: 'Points an hour',
+  decimals: 1,
+  use: { tab: 'research', label: 'Open Research' },
+};
+const HALL: Service = { label: 'People served', decimals: 0 };
+const SERVICE: Partial<Record<BuildingTypeId, Service>> = {
+  researchLab: LAB,
+  patentLab: LAB,
+  clinic: HALL,
+  recreationCentre: HALL,
+  trainingCentre: { label: 'Seats', decimals: 0, use: { tab: 'people', label: 'Train people' } },
+};
+
+const percent = (share: number): string => `${Math.round(share * 100)}%`;
 
 /** 'Ilmenite 2.40 t, Steel 800 kg'; null when empty. */
 function contents(inv: Inventory): string | null {
@@ -88,6 +112,7 @@ function buildingView(id: number, w: WorldView, snap: UiSnapshot | null): View |
   const status = live?.status ?? b.status;
   const busy = status === 'constructing' || status === 'upgrading';
   const progress = Math.floor((live?.progress ?? b.progress) * 100);
+  const service = SERVICE[b.type];
   const facts: Fact[] = [
     {
       label: 'Status',
@@ -105,7 +130,11 @@ function buildingView(id: number, w: WorldView, snap: UiSnapshot | null): View |
     if (live.avgMorale > 0) {
       facts.push({ label: 'Morale', value: String(Math.round(live.avgMorale)), num: true });
     }
-    facts.push({ label: 'Power', value: `${Math.round(live.powerFactor * 100)}%`, num: true });
+    facts.push({ label: 'Power', value: percent(live.powerFactor), num: true });
+    if (live.service !== null && service) {
+      const value = formatNumber(live.service, service.decimals);
+      facts.push({ label: service.label, value, num: true });
+    }
     if (live.recipeId) facts.push({ label: 'Recipe', value: RECIPES[live.recipeId].name });
     for (const g of GOOD_IDS) {
       const tph = live.outputTph[g];
@@ -123,6 +152,11 @@ function buildingView(id: number, w: WorldView, snap: UiSnapshot | null): View |
     role: BUILDING_ROLE[b.type],
     specimen: deposit ? MINERALS[deposit.goodId] : undefined,
     facts,
+    extra: live && service?.use && (
+      <button type="button" class="action" onClick={() => (activeTab.value = service.use!.tab)}>
+        {service.use.label}
+      </button>
+    ),
   };
 }
 
@@ -178,6 +212,12 @@ function sectionView(id: number, w: WorldView, snap: UiSnapshot | null): View | 
   if (mine) {
     facts.push(
       { label: 'Residents', value: `${mine.residents}/${mine.housingCap}`, num: true },
+      ...(mine.residents > CARE.freeResidents
+        ? [
+            { label: 'Medical care', value: percent(mine.needsMet.medical), num: true },
+            { label: 'Recreation', value: percent(mine.needsMet.recreation), num: true },
+          ]
+        : []),
       { label: 'Power supply', value: `${Math.round(mine.powerSupplyKw)} kW`, num: true },
       { label: 'Power demand', value: `${Math.round(mine.powerDemandKw)} kW`, num: true },
       {

@@ -1,6 +1,14 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { motion, selection, ui, world } from '../../client/store';
-import { MAX_LEVEL, scaledCost, upgradeCost, upgradeHours } from '../../data/balance';
+import {
+  CARE,
+  LAB_RP_PER_HOUR,
+  MAX_LEVEL,
+  scaledCost,
+  TRAINING,
+  upgradeCost,
+  upgradeHours,
+} from '../../data/balance';
 import { BUILDINGS, RECIPES, SKILLS, type BuildingDef } from '../../data/buildings';
 import {
   BUILDING_STATUS,
@@ -10,6 +18,7 @@ import {
   SKILL_NAMES,
 } from '../../data/copy';
 import { GOOD_IDS, GOODS } from '../../data/goods';
+import { researchName, UNLOCKED_BY } from '../../data/research';
 import type { MapPick } from '../../render/renderer';
 import type { Command } from '../../sim/commands';
 import type { Inventory } from '../../sim/inventory';
@@ -26,7 +35,9 @@ import {
 import { ErrorText, useCommand } from '../components/command';
 import { formatGameDuration, formatMass, formatMoney } from '../format';
 import { sectionOfPick } from '../shell/sectionOf';
+import { activeTab } from '../shell/tabs';
 import { nameOf } from './FinanceTab';
+import { owned } from './researchText';
 
 type Plot = WorldView['plots'][number];
 type Built = WorldView['buildings'][number];
@@ -63,7 +74,7 @@ function powerText(kw: number): string {
   return kw > 0 ? `Supplies ${kw} kW.` : kw < 0 ? `Uses ${-kw} kW.` : 'Uses no power.';
 }
 
-function purposeText(def: BuildingDef, plot: Plot): string | null {
+export function purposeText(def: BuildingDef, plot: Plot): string | null {
   if (def.extractTph > 0 && plot.deposit) {
     const { goodId, richness } = plot.deposit;
     const tph = def.extractTph * (def.yieldFactor[goodId] ?? 1) * richness;
@@ -73,7 +84,22 @@ function purposeText(def: BuildingDef, plot: Plot): string | null {
   if (def.housing) return `Houses ${def.housing.capacity} people.`;
   if (def.storageT) return `Stores ${formatMass(def.storageT * 1000)}.`;
   if (def.buses) return `Runs ${def.buses} buses.`;
-  return null;
+  const points = LAB_RP_PER_HOUR[def.id];
+  const need = `A section needs it above ${CARE.freeResidents}.`;
+  switch (def.id) {
+    case 'researchLab':
+      return `Makes ${points} research points an hour with a full crew.`;
+    case 'patentLab':
+      return `Makes ${points} research points an hour with a full crew. They count double toward a patent.`;
+    case CARE.medical.building:
+      return `Looks after ${CARE.medical.serves} people. ${need}`;
+    case CARE.recreation.building:
+      return `Has room for ${CARE.recreation.serves} people. ${need}`;
+    case 'trainingCentre':
+      return `Teaches ${TRAINING.seats} people at a time.`;
+    default:
+      return null;
+  }
 }
 
 const readyIn = (hours: number): string => `Ready in ${formatGameDuration(hours * 60)}.`;
@@ -152,6 +178,7 @@ function PlotOptions(props: {
 }) {
   const { plot, stock, cash, run } = props;
   const k = ui.value?.buildFactor ?? 1;
+  const research = ui.value?.research;
   const types = BUILDABLE.filter(
     (d) => d.plot === plot.kind && (!plot.deposit || d.depositGoods.includes(plot.deposit.goodId)),
   );
@@ -168,19 +195,32 @@ function PlotOptions(props: {
         <ul class="options">
           {types.map((d) => {
             const purpose = purposeText(d, plot);
+            const node = UNLOCKED_BY[d.id];
+            const locked = node !== undefined && !(research && owned(research, node));
             return (
               <li key={d.id} class="option">
                 <div class="option-head">
                   <h4>{d.name}</h4>
-                  <button
-                    type="button"
-                    class="action small"
-                    aria-label={`Build ${d.name}`}
-                    onClick={() => void run({ t: 'build', plotId: plot.id, type: d.id })}
-                  >
-                    Build
-                  </button>
+                  {locked ? (
+                    <button
+                      type="button"
+                      class="action small quiet"
+                      onClick={() => (activeTab.value = 'research')}
+                    >
+                      Open Research
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      class="action small"
+                      aria-label={`Build ${d.name}`}
+                      onClick={() => void run({ t: 'build', plotId: plot.id, type: d.id })}
+                    >
+                      Build
+                    </button>
+                  )}
                 </div>
+                {locked && <p>Research {researchName(node)} first.</p>}
                 {purpose && <p>{purpose}</p>}
                 <Needs cost={scaledCost(d.cost, k)} stock={stock} cash={cash} />
                 <p class="meta">

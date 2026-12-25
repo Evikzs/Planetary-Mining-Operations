@@ -110,6 +110,10 @@ export function stateText(node: NodeView, nameOf: (id: CompanyId) => string): st
   }
 }
 
+/** Whether the player has a node's effects: done, or under licence. */
+export const owned = (r: ResearchView, id: ResearchId): boolean =>
+  r.nodes.some((n) => n.id === id && (n.status === 'done' || n.status === 'licensed'));
+
 /** The nodes a company has, or has on its list: what a queued node may stand on. */
 export const standing = (r: ResearchView): Set<ResearchId> =>
   new Set(

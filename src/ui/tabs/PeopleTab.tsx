@@ -5,6 +5,7 @@ import { BUILDINGS, SKILLS, type Skill } from '../../data/buildings';
 import { ERROR_COPY, SKILL_NAME, SKILL_NAMES } from '../../data/copy';
 import type { MoraleBand, PeopleFilter, PeopleRow, UiSnapshot } from '../../sim/views';
 import { ErrorText, useCommand } from '../components/command';
+import { aimText, seatText, Train, TrainingBlock } from '../components/Training';
 import { VirtualList } from '../components/VirtualList';
 import { formatMoney } from '../format';
 import { Icon } from '../icons';
@@ -41,6 +42,11 @@ function Morale({ value }: { value: number }) {
   );
 }
 
+function placeText(row: PeopleRow): string {
+  if (row.course && !row.course.waiting) return 'In training';
+  return row.job ? `${row.job}, ${SHIFT_NAMES[row.shift]}` : 'No job';
+}
+
 function WorkerRow({ row, onPick }: { row: PeopleRow; onPick: (id: number) => void }) {
   return (
     <button type="button" class="worker-row" onClick={() => onPick(row.id)}>
@@ -56,7 +62,7 @@ function WorkerRow({ row, onPick }: { row: PeopleRow; onPick: (id: number) => vo
         )}
       </span>
       <span class="line small">
-        <span class="job">{row.job ? `${row.job}, ${SHIFT_NAMES[row.shift]}` : 'No job'}</span>
+        <span class="job">{placeText(row)}</span>
         <span class="home">{row.home}</span>
         <Morale value={row.morale} />
       </span>
@@ -127,13 +133,29 @@ function WorkerCard(props: { id: number; onBack: () => void; onChanged: () => vo
         {SKILL_NAME[row.skill]}, level {row.level}. Lives in {row.home}.
       </p>
       <p>
-        {row.job ? `Works at ${row.job}, ${SHIFT_NAMES[row.shift]} shift.` : 'No job'}
+        {row.job ? `Works at ${row.job}, ${SHIFT_NAMES[row.shift]} shift.` : `${placeText(row)}.`}
         {row.locked && ' Locked to this job.'}
       </p>
       <p class="morale-line">
         Morale <span class="num">{row.morale}</span> <Morale value={row.morale} />
       </p>
-      {sites.length === 0 ? (
+      {row.course ? (
+        <>
+          <p>
+            {aimText(row, row.course.to)}. {seatText(row.course)}.
+          </p>
+          <button
+            type="button"
+            class="action quiet"
+            onClick={() => void run({ t: 'cancelTraining', workerId: row.id }).then(changed)}
+          >
+            Cancel the course
+          </button>
+        </>
+      ) : (
+        <Train workers={[row]} onDone={() => changed(true)} />
+      )}
+      {row.course && !row.course.waiting ? null : sites.length === 0 ? (
         <p>No workplace in this section needs a {row.skill}.</p>
       ) : (
         <>
@@ -217,7 +239,7 @@ function WorkerCard(props: { id: number; onBack: () => void; onChanged: () => vo
 function Wages({ snap }: { snap: UiSnapshot }) {
   const { error, run } = useCommand();
   return (
-    <details class="wages">
+    <details class="fold wages" name="people">
       <summary>Wages</summary>
       {SKILLS.map((skill: Skill) => {
         const level = snap.wageLevel[skill];
@@ -257,6 +279,7 @@ export function PeopleTab() {
   const [total, setTotal] = useState(0);
   const [picked, setPicked] = useState<number | null>(null);
   const [version, setVersion] = useState(0);
+  const [selected, setSelected] = useState<ReadonlyMap<number, PeopleRow>>(new Map());
   const hour = snap ? Math.floor(snap.tick / 60) : 0;
   // A command (version) or a new game hour refetches the rows in view.
   const fetchPage = useCallback(
@@ -269,12 +292,27 @@ export function PeopleTab() {
     [filter, version, hour],
   );
   if (!snap?.company) return <p>{ERROR_COPY.NOT_FOUNDED}</p>;
-  const set = (patch: PeopleFilter) => setFilter({ ...filter, ...patch });
+  const set = (patch: PeopleFilter) => {
+    setFilter({ ...filter, ...patch });
+    setSelected(new Map());
+  };
+  const refresh = () => {
+    setVersion((v) => v + 1);
+    setSelected(new Map());
+  };
+  const toggle = (row: PeopleRow) => {
+    const next = new Map(selected);
+    if (!next.delete(row.id)) next.set(row.id, row);
+    setSelected(next);
+  };
   return (
     <div class="people-tab">
       <Wages snap={snap} />
+      <TrainingBlock snap={snap} version={version} onDone={refresh} />
       <div class="filters">
-        <label for="people-section">Section</label>
+        <label class="visually-hidden" for="people-section">
+          Section
+        </label>
         <select
           id="people-section"
           value={filter.sectionId ?? ''}
@@ -282,33 +320,37 @@ export function PeopleTab() {
             set({ sectionId: e.currentTarget.value ? Number(e.currentTarget.value) : undefined })
           }
         >
-          <option value="">All</option>
+          <option value="">All sections</option>
           {snap.sections.map((s) => (
             <option key={s.id} value={s.id}>
               Section {s.id}
             </option>
           ))}
         </select>
-        <label for="people-skill">Skill</label>
+        <label class="visually-hidden" for="people-skill">
+          Skill
+        </label>
         <select
           id="people-skill"
           value={filter.skill ?? ''}
           onChange={(e) => set({ skill: SKILLS.find((s) => s === e.currentTarget.value) })}
         >
-          <option value="">All</option>
+          <option value="">All skills</option>
           {SKILLS.map((s) => (
             <option key={s} value={s}>
               {SKILL_NAMES[s]}
             </option>
           ))}
         </select>
-        <label for="people-morale">Morale</label>
+        <label class="visually-hidden" for="people-morale">
+          Morale
+        </label>
         <select
           id="people-morale"
           value={filter.morale ?? ''}
           onChange={(e) => set({ morale: BANDS.find((b) => b.id === e.currentTarget.value)?.id })}
         >
-          <option value="">All</option>
+          <option value="">Any morale</option>
           {BANDS.map((b) => (
             <option key={b.id} value={b.id}>
               {b.label}
@@ -317,24 +359,43 @@ export function PeopleTab() {
         </select>
       </div>
       {picked !== null && (
-        <WorkerCard
-          id={picked}
-          onBack={() => setPicked(null)}
-          onChanged={() => setVersion((v) => v + 1)}
-        />
+        <WorkerCard id={picked} onBack={() => setPicked(null)} onChanged={refresh} />
       )}
       <div class="people-list" hidden={picked !== null}>
         <p class="count">
           <span class="num">{total.toLocaleString('en-US')}</span>{' '}
           {total === 1 ? 'worker' : 'workers'}
+          {selected.size > 0 && (
+            <>
+              , {selected.size} chosen
+              <button
+                type="button"
+                class="action small quiet"
+                onClick={() => setSelected(new Map())}
+              >
+                Clear
+              </button>
+            </>
+          )}
         </p>
+        {selected.size > 0 && <Train workers={[...selected.values()]} onDone={refresh} />}
         <VirtualList
           key={JSON.stringify(filter)}
           label="Workers"
           rowHeight={ROW_HEIGHT}
           total={total}
           fetchPage={fetchPage}
-          renderRow={(row: PeopleRow) => <WorkerRow row={row} onPick={setPicked} />}
+          renderRow={(row: PeopleRow) => (
+            <div class="worker-line">
+              <input
+                type="checkbox"
+                aria-label={`Choose ${row.name}`}
+                checked={selected.has(row.id)}
+                onChange={() => toggle(row)}
+              />
+              <WorkerRow row={row} onPick={setPicked} />
+            </div>
+          )}
         />
       </div>
     </div>

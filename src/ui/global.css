@@ -1400,6 +1400,7 @@ button.label:hover b {
 /* Text fields, selects and numbers: dark wells with a brass edge. */
 .field select,
 .people-tab select,
+.people-tab input[type='number'],
 .worker select,
 .order-form input,
 .order-form select,
@@ -1463,22 +1464,120 @@ select option {
 
 .people-tab .filters {
   display: grid;
-  grid-template-columns: auto 1fr;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
-  color: var(--dust);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.people-tab .filters select {
+  min-width: 0;
+  padding: 0 4px 0 8px;
+  font-size: 13.5px;
+}
+
+/* One block opens at a time; what does not fit scrolls in it, so the list keeps its place. */
+.people-tab .fold {
+  flex: 0 1 auto;
+  min-height: 40px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--hair) transparent;
+}
+
+/* A flex summary loses its own triangle. */
+.fold summary::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  margin: 0 3px 0 1px;
+  transform: rotate(-45deg);
+  border: solid var(--brass);
+  border-width: 0 1.5px 1.5px 0;
+  transition: transform var(--motion-fast) var(--ease-industrial);
+}
+
+.fold[open] summary::before {
+  transform: translateY(-2px) rotate(45deg);
+}
+
+.fold summary .meta {
+  margin-left: auto;
+  font-family: var(--font-text);
+  font-weight: 400;
 }
 
 .people-list {
   display: flex;
   flex-direction: column;
-  flex: 1;
+  flex: 1 0 190px;
   min-height: 0;
 }
 
 .people-list .count {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
   margin: 0 0 var(--space-2);
   color: var(--dust);
+}
+
+.people-list .count .action {
+  min-height: 28px;
+  margin: 0 0 0 auto;
+  padding: 3px 9px;
+}
+
+/* A course: the choice, what it costs, and the button. */
+.train {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.train .meta,
+.train .error {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.train .action.small {
+  margin-top: 0;
+}
+
+.retrain {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+.retrain select[aria-label='From skill'] {
+  grid-column: 3;
+}
+
+.retrain input {
+  min-width: 0;
+}
+
+.queue-list {
+  display: flex;
+}
+
+.queue-row {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  border-bottom: 1px solid var(--faint);
+  font-size: 13.5px;
+}
+
+.queue-row > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.queue-row .meta {
+  display: block;
 }
 
 .vlist {
@@ -1505,8 +1604,24 @@ select option {
   right: auto;
 }
 
+.worker-line {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--faint);
+}
+
+.worker-line input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--lamp);
+}
+
 .worker-row {
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   height: 100%;
   display: flex;
   flex-direction: column;
@@ -1514,7 +1629,6 @@ select option {
   gap: 2px;
   padding: 0 var(--space-2);
   border: 0;
-  border-bottom: 1px solid var(--faint);
   background: transparent;
   text-align: left;
 }
@@ -1626,7 +1740,7 @@ select option {
   accent-color: var(--lamp);
 }
 
-.wages summary,
+.fold summary,
 .disclosure summary {
   min-height: 40px;
   display: flex;
@@ -1636,15 +1750,27 @@ select option {
   cursor: pointer;
 }
 
-.wages summary::marker,
 .disclosure summary::marker {
   color: var(--brass);
 }
 
 .wages fieldset {
-  margin: 0 0 var(--space-3);
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  margin: 0 0 var(--space-2);
   padding: 0;
   border: 0;
+}
+
+.wages legend {
+  float: left;
+  margin: 0;
+  line-height: 36px;
+}
+
+.wages .meta {
+  grid-column: 2;
+  margin: 2px 0 0;
 }
 
 .wages legend,
