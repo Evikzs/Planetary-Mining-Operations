@@ -1,5 +1,7 @@
 import type { GoodId } from '../data/goods';
-import type { Command, CommandResult } from '../sim/commands';
+import type { Vec3 } from '../shared/vec3';
+import type { RoadPlan } from '../sim/build/roadTool';
+import type { Command, CommandError, CommandResult } from '../sim/commands';
 import type { PeopleFilter, PeopleRow } from '../sim/views';
 import type { FromWorker, ManualSlot, SaveSlot, ToWorker } from '../worker/protocol';
 
@@ -18,6 +20,10 @@ export interface SimClient {
     side: 'buy' | 'sell',
     kg: number,
   ): Promise<{ priceCents: number; filledKg: number }>;
+  /** What a road between two points of a section would cost, or why it cannot go there. */
+  planRoad(sectionId: number, from: Vec3, to: Vec3): Promise<RoadPlan | CommandError>;
+  /** The line of the road that a removal would take at a point; null when no road is near. */
+  stretchAt(sectionId: number, at: Vec3): Promise<Vec3[] | null>;
   /** The game as a 'PMO1.' code. */
   exportSave(): Promise<string>;
   /** Replaces the game with the one in a code; ok is false for a code that is not a save. */
@@ -83,6 +89,16 @@ export function createSimClient(worker: Worker): SimClient {
           msg.t === 'quoteResult'
             ? { priceCents: msg.priceCents, filledKg: msg.filledKg }
             : undefined,
+      ),
+    planRoad: (sectionId, from, to) =>
+      ask(
+        (id) => ({ t: 'planRoad', id, sectionId, from, to }),
+        (msg) => (msg.t === 'roadPlan' ? msg.plan : undefined),
+      ),
+    stretchAt: (sectionId, at) =>
+      ask(
+        (id) => ({ t: 'stretchAt', id, sectionId, at }),
+        (msg) => (msg.t === 'stretch' ? msg.points : undefined),
       ),
     exportSave: () =>
       ask(

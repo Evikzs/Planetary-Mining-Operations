@@ -129,6 +129,9 @@ export const TRAINING = {
   retrainDays: 2,
 } as const;
 
+/** What the road tool takes for each new grid cell, a quarter of a unit. */
+export const ROAD_CENTS_PER_CELL = 7_500;
+
 /** Haul roads between sections, and what runs on them. Speeds are in bus speeds. */
 export const HAUL = {
   roadCentsPerUnit: 30_000,

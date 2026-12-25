@@ -18,7 +18,7 @@ export const ERROR_COPY: Record<CommandError, string> = {
   NO_DEPOSIT_MATCH: 'This deposit does not hold what this building extracts.',
   INSUFFICIENT_CASH: 'Not enough cash.',
   INSUFFICIENT_MATERIALS: "Not enough materials in this section's depot.",
-  NO_ROAD_ACCESS: 'No road can reach this plot. The ground around it is too steep.',
+  NO_ROAD_ACCESS: 'No road can reach this spot. The ground around it is too steep.',
   MAX_LEVEL: 'This building is at the highest level.',
   INVALID_NAME: 'Use 3 to 32 letters, numbers or spaces.',
   CONTRACT_LIMIT: 'You hold the most contracts your reputation allows.',
@@ -52,9 +52,13 @@ export const ERROR_COPY: Record<CommandError, string> = {
   NO_TRAINING_CENTRE: 'Build a training centre first.',
   MAX_SKILL: 'This worker has nothing more to learn there.',
   NOT_ADJACENT: 'These sections do not touch. A haul road joins neighbours.',
-  ROAD_EXISTS: 'These sections have a haul road already.',
+  ROAD_EXISTS: 'There is a road here already.',
   GARAGE_FULL: 'This garage has no room for another hauler. Upgrade it.',
   INVALID_ROUTE: 'A route needs two different sections and a whole number of kilograms.',
+  OUTSIDE_SECTION: 'That spot is out of reach. Stay in the section, close to its hub.',
+  ROAD_NOT_JOINED: 'This road would join no other. Start or end it on a road.',
+  ROAD_IN_USE: 'A building would lose its way to the hub.',
+  NO_ROAD_HERE: 'There is no road here.',
 };
 
 export const BUILDING_STATUS: Record<BuildingStatus, string> = {

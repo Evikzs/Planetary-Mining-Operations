@@ -1,4 +1,5 @@
 import { OFFLINE } from '../data/balance';
+import { planRoad, stretchAt } from '../sim/build/roadTool';
 import { applyCommand, createGame, step } from '../sim/engine';
 import type { SimEvent } from '../sim/events';
 import { quote } from '../sim/market/market';
@@ -171,6 +172,16 @@ export class SimHost {
           ...quote(this.state, msg.goodId, msg.side, msg.kg),
         });
         return;
+      case 'planRoad': {
+        const plan = planRoad(this.state, msg.sectionId, msg.from, msg.to);
+        this.deps.post({ t: 'roadPlan', id: msg.id, plan });
+        return;
+      }
+      case 'stretchAt': {
+        const stretch = stretchAt(this.state, msg.sectionId, msg.at);
+        this.deps.post({ t: 'stretch', id: msg.id, points: stretch?.points ?? null });
+        return;
+      }
       case 'exportSave': {
         const code = await this.deps.codec.exportCode(
           this.deps.codec.encode(this.state, this.now(), this.paused),

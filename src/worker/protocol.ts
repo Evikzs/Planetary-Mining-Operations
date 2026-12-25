@@ -1,5 +1,7 @@
 import type { GoodId } from '../data/goods';
-import type { Command, CommandResult } from '../sim/commands';
+import type { Vec3 } from '../shared/vec3';
+import type { RoadPlan } from '../sim/build/roadTool';
+import type { Command, CommandError, CommandResult } from '../sim/commands';
 import type { SimEvent } from '../sim/events';
 import type { AwaySummary } from '../sim/offline';
 import type { MotionView, PeopleFilter, PeopleRow, UiSnapshot, WorldView } from '../sim/views';
@@ -64,6 +66,9 @@ export type ToWorker =
       limit: number;
     }
   | { t: 'quote'; id: number; goodId: GoodId; side: 'buy' | 'sell'; kg: number }
+  /** What a road between two points would be; `stretchAt` asks for the one a removal would take. */
+  | { t: 'planRoad'; id: number; sectionId: number; from: Vec3; to: Vec3 }
+  | { t: 'stretchAt'; id: number; sectionId: number; at: Vec3 }
   | { t: 'exportSave'; id: number }
   | { t: 'importSave'; id: number; code: string }
   | { t: 'newGame'; seed: number }
@@ -80,6 +85,9 @@ export type FromWorker =
   | { t: 'commandResult'; id: number; result: CommandResult }
   | { t: 'peoplePage'; id: number; total: number; rows: PeopleRow[] }
   | { t: 'quoteResult'; id: number; priceCents: number; filledKg: number }
+  /** The plan, or why no road can go there. */
+  | { t: 'roadPlan'; id: number; plan: RoadPlan | CommandError }
+  | { t: 'stretch'; id: number; points: Vec3[] | null }
   | { t: 'exportResult'; id: number; code: string }
   /** The answer to importSave and manualLoad. */
   | { t: 'loadResult'; id: number; ok: boolean; error?: string }

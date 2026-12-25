@@ -313,7 +313,12 @@ const isSite = (b: Building) => b.type === 'contractSite';
 /** Everything the world view shows except construction progress, as a comparable string. */
 export function worldSignature(state: GameState): string {
   return JSON.stringify([
-    state.sections.map((s) => [s.id, s.owner, s.roadNet?.polylines.length ?? 0]),
+    state.sections.map((s) => [
+      s.id,
+      s.owner,
+      s.roadNet?.polylines.length ?? 0,
+      s.roadNet?.roadCells.length ?? 0,
+    ]),
     state.auctions.filter((a) => a.status === 'open').map((a) => lotSection(a.lot)),
     state.companies.map((c) => c.status),
     state.buildings.map((b) => [

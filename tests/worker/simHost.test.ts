@@ -5,6 +5,10 @@ import { createMemorySaveStore } from '../../src/save/memoryStore';
 import { applyCommand, createGame } from '../../src/sim/engine';
 import type { GameState } from '../../src/sim/state';
 import type { SaveFile } from '../../src/save/types';
+import { gridFor, hubDir } from '../../src/sim/build/sections';
+import type { Command } from '../../src/sim/commands';
+import { worldOf } from '../../src/sim/world/luna';
+import { cellDir, cellOf, GRID_SIZE } from '../../src/sim/world/roads';
 
 const codec = {
   exportCode: (file: SaveFile) => Promise.resolve(`PMO1.${JSON.stringify(file)}`),
@@ -60,6 +64,16 @@ function setup(
       return last && last.t === 'snapshot' ? last.tick : -1;
     },
   };
+}
+
+/** The hub of the founding section on seed 42, and open ground twelve cells north-west of it. */
+function roadPoints() {
+  const s = createGame(42, { rivals: false });
+  const sectionId = worldOf(s).foundingSectionId;
+  const hub = hubDir(s, sectionId);
+  const g = gridFor(s, sectionId);
+  const cell = cellOf(g, hub)!;
+  return { hub, side: cellDir(g, cell - 12 + 12 * GRID_SIZE), sectionId };
 }
 
 describe('SimHost', () => {
@@ -145,6 +159,37 @@ describe('SimHost', () => {
     h.host.pump();
     expect(worlds()).toBe(2);
     expect(h.posted.some((m) => m.t === 'motion')).toBe(true);
+  });
+
+  it('answers road plans and stretches, and sends each edit of a road', async () => {
+    const h = setup({ freeze: true });
+    await h.init();
+    await h.found();
+    const { hub, side, sectionId } = roadPoints();
+    await h.host.handle({ t: 'planRoad', id: 7, sectionId, from: hub, to: side });
+    expect(h.posted.at(-1)).toMatchObject({
+      t: 'roadPlan',
+      id: 7,
+      plan: { cells: 12, cents: 90_000 },
+    });
+    await h.host.handle({ t: 'planRoad', id: 8, sectionId, from: hub, to: hub });
+    expect(h.posted.at(-1)).toEqual({ t: 'roadPlan', id: 8, plan: 'ROAD_EXISTS' });
+
+    const roads = () => {
+      const last = h.posted.filter((m) => m.t === 'world').at(-1);
+      return last?.t === 'world' ? last.world.roads.length : 0;
+    };
+    const before = roads();
+    const send = (cmd: Command) => h.host.handle({ t: 'command', id: 9, cmd });
+    await send({ t: 'buildRoad', sectionId, from: hub, to: side });
+    expect(roads()).toBe(before + 1);
+    await h.host.handle({ t: 'stretchAt', id: 10, sectionId, at: side });
+    const stretch = h.posted.at(-1);
+    expect(stretch?.t === 'stretch' && stretch.id === 10 && stretch.points!.at(-1)).toEqual(side);
+    await h.host.handle({ t: 'stretchAt', id: 11, sectionId: sectionId + 1, at: side });
+    expect(h.posted.at(-1)).toEqual({ t: 'stretch', id: 11, points: null });
+    await send({ t: 'removeRoad', sectionId, at: side });
+    expect(roads()).toBe(before);
   });
 
   it('answers people queries and quotes', async () => {

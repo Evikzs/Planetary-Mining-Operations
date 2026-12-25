@@ -6,7 +6,7 @@ import { gridFor, sectionState } from './sections';
 
 export type Route = { points: Vec3[]; length: number } | null;
 
-// Roads only ever grow, so the road cell count names the network's version.
+// A network only grows, so its road cell count names its version; an edit makes a new one.
 const routeCache = new WeakMap<RoadNet, { version: number; routes: Map<string, Route> }>();
 
 /** The road route between two plots of a section, or null when no road joins them. */

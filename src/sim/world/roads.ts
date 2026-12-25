@@ -17,7 +17,8 @@ import { sectionAt } from './sections';
 export const GRID_CELL = 0.25;
 export const GRID_SIZE = 113; // ±14 units around the hub
 const HALF = (GRID_SIZE - 1) / 2;
-const REACH = 14; // world units; cells beyond are never passable
+/** World units around the hub; cells beyond are never passable. */
+export const REACH = 14;
 const NEAR_PLOT = 0.6;
 const DIRS = [
   [1, 0],
@@ -257,7 +258,8 @@ export function cellOf(g: SectionGrid, dir: Vec3): number | null {
   return j * GRID_SIZE + i;
 }
 
-function cellDir(g: SectionGrid, cell: number): Vec3 {
+/** The ground at the middle of a cell. */
+export function cellDir(g: SectionGrid, cell: number): Vec3 {
   const i = cell % GRID_SIZE;
   const j = Math.floor(cell / GRID_SIZE);
   return localToDir(g.hub, g.basis, (i - HALF) * GRID_CELL, (j - HALF) * GRID_CELL, g.radius);
@@ -317,7 +319,47 @@ function insertSorted(list: number[], cells: number[]): void {
   list.splice(0, list.length, ...[...set].sort((a, b) => a - b));
 }
 
-/** Routes a road from a plot to the nearest existing road cell (Dijkstra). */
+/**
+ * The cheapest way over open ground from a cell to the first one that is a goal (Dijkstra), ends
+ * included. `origin` is the exact start: ground next to its own plot costs no more.
+ */
+export function routeCells(
+  g: SectionGrid,
+  from: number,
+  isGoal: (cell: number) => boolean,
+  origin: Vec3 = cellDir(g, from),
+): number[] | null {
+  const dist = new Map<number, number>([[from, 0]]);
+  const prev = new Map<number, number>();
+  const heap = new Heap();
+  heap.push(0, from);
+  let goal: number | null = null;
+  while (heap.size) {
+    const [d, c] = heap.pop();
+    if (d > (dist.get(c) ?? Infinity)) continue;
+    if (isGoal(c)) {
+      goal = c;
+      break;
+    }
+    for (const nb of neighbors(c)) {
+      if (!g.passable[nb]) continue;
+      const nearStart = angleBetween(cellDir(g, nb), origin) * g.radius <= NEAR_PLOT;
+      const mult = nearStart && g.nearPlot[nb] ? g.cost[nb]! / 3 : g.cost[nb]!;
+      const nd = d + stepLen(c, nb) * mult;
+      if (nd < (dist.get(nb) ?? Infinity)) {
+        dist.set(nb, nd);
+        prev.set(nb, c);
+        heap.push(nd, nb);
+      }
+    }
+  }
+  if (goal === null) return null;
+  const cells = [goal];
+  while (cells[cells.length - 1] !== from) cells.push(prev.get(cells[cells.length - 1]!)!);
+  return cells.reverse();
+}
+
+/** Routes a road from a plot to the nearest existing road cell. */
 export function connectToNetwork(
   g: SectionGrid,
   net: RoadNet,
@@ -332,38 +374,26 @@ export function connectToNetwork(
     net.polylines.push(line);
     return line;
   }
-  const dist = new Map<number, number>([[start, 0]]);
-  const prev = new Map<number, number>();
-  const heap = new Heap();
-  heap.push(0, start);
-  let goal: number | null = null;
-  while (heap.size) {
-    const [d, c] = heap.pop();
-    if (d > (dist.get(c) ?? Infinity)) continue;
-    if (roads.has(c)) {
-      goal = c;
-      break;
-    }
-    for (const nb of neighbors(c)) {
-      if (!g.passable[nb]) continue;
-      const nearStart = angleBetween(cellDir(g, nb), from) * g.radius <= NEAR_PLOT;
-      const mult = nearStart && g.nearPlot[nb] ? g.cost[nb]! / 3 : g.cost[nb]!;
-      const nd = d + stepLen(c, nb) * mult;
-      if (nd < (dist.get(nb) ?? Infinity)) {
-        dist.set(nb, nd);
-        prev.set(nb, c);
-        heap.push(nd, nb);
-      }
-    }
-  }
-  if (goal === null) return null;
-  const cells = [goal];
-  while (cells[cells.length - 1] !== start) cells.push(prev.get(cells[cells.length - 1]!)!);
-  cells.reverse();
+  const cells = routeCells(g, start, (c) => roads.has(c), from);
+  if (!cells) return null;
   const line = { id: newId(), cells, points: polylinePoints(g, from, cells) };
   net.polylines.push(line);
   insertSorted(net.roadCells, cells);
   return line;
+}
+
+/** The road cells one can drive to from a cell. */
+export function joinedCells(roads: ReadonlySet<number>, from: number): Set<number> {
+  const seen = new Set([from]);
+  const queue = [from];
+  while (queue.length) {
+    for (const nb of neighbors(queue.pop()!)) {
+      if (!roads.has(nb) || seen.has(nb)) continue;
+      seen.add(nb);
+      queue.push(nb);
+    }
+  }
+  return seen;
 }
 
 const search = {
@@ -375,7 +405,7 @@ const search = {
 
 const roadSets = new WeakMap<RoadNet, { size: number; cells: Set<number> }>();
 
-/** The network's road cells as a set, rebuilt only when cells are added (they never go). */
+/** The network's road cells as a set, rebuilt when cells are added; an edit makes a new network. */
 function roadSet(net: RoadNet): Set<number> {
   let r = roadSets.get(net);
   if (r?.size !== net.roadCells.length) {

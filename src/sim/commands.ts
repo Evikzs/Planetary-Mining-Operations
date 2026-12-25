@@ -6,6 +6,7 @@ import type { BeatId, HintCategory } from './story/beats';
 import type { CompanionId, Priority } from './state';
 import type { CompanyId } from './companies';
 import type { HaulerKind, HaulRule } from './haul/haulers';
+import type { Vec3 } from '../shared/vec3';
 
 // Later tasks add members to these unions.
 export type Command =
@@ -75,7 +76,9 @@ export type Command =
       rule: HaulRule;
     }
   | { t: 'deleteRoute'; routeId: number }
-  | { t: 'assignHauler'; haulerId: number; routeId: number | null };
+  | { t: 'assignHauler'; haulerId: number; routeId: number | null }
+  | { t: 'buildRoad'; sectionId: number; from: Vec3; to: Vec3 }
+  | { t: 'removeRoad'; sectionId: number; at: Vec3 };
 
 export type CommandError =
   | 'ALREADY_FOUNDED'
@@ -120,7 +123,11 @@ export type CommandError =
   | 'NOT_ADJACENT'
   | 'ROAD_EXISTS'
   | 'GARAGE_FULL'
-  | 'INVALID_ROUTE';
+  | 'INVALID_ROUTE'
+  | 'OUTSIDE_SECTION'
+  | 'ROAD_NOT_JOINED'
+  | 'ROAD_IN_USE'
+  | 'NO_ROAD_HERE';
 
 export type CommandResult = { ok: true } | { ok: false; error: CommandError };
 

@@ -10,6 +10,7 @@ import {
 import { grantCharter } from './build/founding';
 import { powerSystem } from './build/power';
 import { productionSystem } from './build/production';
+import { buildRoad, removeRoad } from './build/roadTool';
 import { shiftStartingAt } from './clock';
 import {
   abandonContract,
@@ -221,6 +222,10 @@ export function applyCommand(
       return deleteRoute(state, cmd.routeId, actor);
     case 'assignHauler':
       return assignHauler(state, cmd, actor);
+    case 'buildRoad':
+      return buildRoad(state, cmd, actor);
+    case 'removeRoad':
+      return removeRoad(state, cmd, actor);
     case 'setWageLevel': {
       const company = activeCompany(state, actor);
       if (!company) return fail('NOT_FOUNDED');
