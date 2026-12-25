@@ -1,5 +1,5 @@
 import { AUCTION } from '../../data/auctions';
-import { levelOutput, WAGE_LEVEL, type WageLevel } from '../../data/balance';
+import { levelOutput, levelPower, WAGE_LEVEL, type WageLevel } from '../../data/balance';
 import {
   BUILDINGS,
   RECIPES,
@@ -294,10 +294,26 @@ function buildCostCents(v: RivalView, type: BuildingTypeId): number {
   return cents;
 }
 
-/** Extractors on deposits and refineries on build plots, worth their payback; the best plot for each. */
+/** Kilowatts the arrays of a section have left, once everything in it stands and is staffed. */
+function spareKw(v: RivalView, sectionId: number): number {
+  let kw = 0;
+  for (const b of v.buildings) {
+    if (b.sectionId !== sectionId) continue;
+    const { powerKw } = BUILDINGS[b.type];
+    kw += powerKw * (powerKw > 0 ? levelOutput(b.level) : levelPower(b.level));
+  }
+  return kw;
+}
+
+/**
+ * Extractors on deposits and refineries on build plots, worth their payback; the best plot for
+ * each. Where the section's arrays cannot feed one, an array goes up first: a dark section makes
+ * nothing, and once its plots are full it stays dark.
+ */
 const builds: OptionSource = (v) => {
   const best = new Map<string, Option>();
   const spare = spareCrew(v);
+  const kw = new Map(v.sections.map(({ id }) => [id, spareKw(v, id)]));
   for (const plot of v.freePlots) {
     const choices: [BuildingTypeId, RecipeId | null][] =
       plot.kind === 'deposit'
@@ -316,7 +332,12 @@ const builds: OptionSource = (v) => {
       const utility = margin * 24 * weight - buildCostCents(v, type) / v.w.paybackDays;
       const key = `${type}:${recipeId}`;
       if (utility <= 0 || (best.get(key)?.utility ?? -Infinity) >= utility) continue;
-      const o = buildOrBuy(v, plot, type, recipeId, utility, `build ${key}`);
+      const dark = kw.get(plot.sectionId)! + def.powerKw < 0;
+      const site = dark ? plotFor(v, plot.sectionId, 'build') : plot;
+      if (!site) continue;
+      const o = dark
+        ? buildOrBuy(v, site, 'solarArray', null, utility, `power for ${key}`)
+        : buildOrBuy(v, site, type, recipeId, utility, `build ${key}`);
       if (o) best.set(key, o);
     }
   }

@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { ownSection, sectionState } from '../../../src/sim/build/sections';
+import { plotOccupied } from '../../../src/sim/build/construction';
+import { addBuilding, ownSection, sectionState } from '../../../src/sim/build/sections';
 import type { Command } from '../../../src/sim/commands';
 import { cashAccount, PLAYER, type CompanyId } from '../../../src/sim/companies';
 import type { Contract } from '../../../src/sim/contracts/contracts';
 import { applyCommand, createGame, step, SYSTEMS, type System } from '../../../src/sim/engine';
 import type { SimEvent } from '../../../src/sim/events';
 import { cashOut, openBooks } from '../../../src/sim/finance/books';
-import { BUILDINGS } from '../../../src/data/buildings';
+import { BUILDINGS, type BuildingTypeId } from '../../../src/data/buildings';
 import { balance } from '../../../src/sim/ledger';
 import { payrollCentsPerHour } from '../../../src/sim/people/payroll';
 import { hashState } from '../../../src/sim/hash';
@@ -14,7 +15,9 @@ import { checkInvariants } from '../../../src/sim/invariants';
 import { createRivalsSystem, decide, decisionMinute } from '../../../src/sim/rivals/ai';
 import type { GameState } from '../../../src/sim/state';
 import { worldOf } from '../../../src/sim/world/luna';
-import { place } from '../../helpers/game';
+import type { Plot } from '../../../src/sim/world/types';
+import { freeNeighbour, place } from '../../helpers/game';
+import { decision, setCash } from '../../helpers/rivals';
 
 function founded(): GameState {
   const s = createGame(42);
@@ -136,6 +139,69 @@ describe('rival AI: operations', () => {
     const arrays = buildingsOf(s, 1).filter((b) => b.type === 'solarArray');
     expect(arrays.length).toBeGreaterThan(0);
     expect(arrays.map((b) => b.priority)).toEqual(arrays.map(() => 'high'));
+  });
+
+  describe('power for what it builds', () => {
+    /** Rival 1 with goods and money for anything, no plot left at home, and bare land next door. */
+    function outpost(): { s: GameState; land: number; plots: Plot[] } {
+      const s = founded();
+      const home = sectionOf(s, 1);
+      const land = freeNeighbour(s, home);
+      ownSection(s, land, 1);
+      const { plots } = worldOf(s);
+      for (const p of plots) {
+        if (
+          p.sectionId === home &&
+          p.kind !== 'hub' &&
+          p.kind !== 'public' &&
+          !plotOccupied(s, p.id)
+        )
+          addBuilding(s, p, 'warehouse', 'constructing');
+      }
+      const goods = { prefabStructures: 1_000_000, glass: 1_000_000, solarPanels: 1_000_000 };
+      Object.assign(sectionState(s, land)!.depot, goods, { machinery: 1_000_000 });
+      openBooks(s, 1);
+      setCash(s, 1, 1_000_000_000);
+      // Hands for all it could build.
+      place(s, 'crewQuarters', { sectionId: land, level: 10 });
+      return { s, land, plots: plots.filter((p) => p.sectionId === land) };
+    }
+    /** Kilowatts the arrays of a section give and its buildings draw, once all of them stand. */
+    const kw = (s: GameState, sectionId: number) =>
+      s.buildings
+        .filter((b) => b.sectionId === sectionId)
+        .reduce((n, b) => n + BUILDINGS[b.type].powerKw, 0);
+
+    it('a rival puts up arrays before the buildings they feed', () => {
+      const { s, land } = outpost();
+      const built: string[] = [];
+      for (let i = 0; i < 12; i++) {
+        for (const cmd of decision(s, 1, ['build'])) {
+          if (cmd.t !== 'build') continue;
+          built.push(cmd.type);
+          const { recipes, extractTph } = BUILDINGS[cmd.type];
+          if (recipes.length || extractTph)
+            expect(kw(s, land), built.join()).toBeGreaterThanOrEqual(0);
+        }
+      }
+      expect(built).toContain('solarArray');
+      expect(built.filter((t) => RIGS.includes(t))).not.toEqual([]);
+      expect(built.filter((t) => BUILDINGS[t as BuildingTypeId].recipes.length)).not.toEqual([]);
+    });
+
+    it('it leaves a deposit it has no power for, when no plot is left for an array', () => {
+      const { s, plots } = outpost();
+      const rigs = () =>
+        decision(s, 1, ['build']).filter((c) => c.t === 'build' && RIGS.includes(c.type));
+      const free = plots.filter((p) => p.kind === 'build' && !plotOccupied(s, p.id));
+      const last = free.pop()!;
+      for (const p of free) addBuilding(s, p, 'warehouse', 'constructing');
+      addBuilding(s, last, 'solarArray', 'constructing').level = 5;
+      expect(rigs()).not.toEqual([]);
+      s.buildings.find((b) => b.plotId === last.id)!.type = 'warehouse';
+      s.buildings = s.buildings.filter((b) => !RIGS.includes(b.type));
+      expect(rigs()).toEqual([]);
+    });
   });
 
   it('a rival builds quarters where jobs lack people, not where hands are idle', () => {
