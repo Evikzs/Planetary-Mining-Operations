@@ -48,7 +48,20 @@ describe('codex', () => {
   });
 
   it('every new codex id exists, bodies ≤ 80 words, real-world paragraphs ≤ 60 words', () => {
-    const mechanics = ['auctions', 'rivals', 'loans', 'statements', 'monthlyClose'];
+    const mechanics = [
+      'auctions',
+      'rivals',
+      'loans',
+      'statements',
+      'monthlyClose',
+      'research',
+      'patents',
+      'licences',
+      'haulers',
+      'skills',
+      'training',
+      'care',
+    ];
     const concepts = [
       'balanceSheet',
       'incomeStatement',

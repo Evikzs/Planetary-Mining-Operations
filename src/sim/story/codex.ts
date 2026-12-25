@@ -1,4 +1,4 @@
-import { BUILDING_IDS, BUILDINGS } from '../../data/buildings';
+import { BUILDING_IDS, BUILDINGS, type BuildingTypeId } from '../../data/buildings';
 import { GOOD_IDS, type GoodId } from '../../data/goods';
 import { balance } from '../ledger';
 import type { GameState } from '../state';
@@ -9,6 +9,16 @@ import { isUnlocked } from '../research/modifiers';
 export function unlockCodex(state: GameState, id: string): void {
   if (!state.story.codex.includes(id)) state.story.codex.push(id);
 }
+
+/** What a building brings into play, beside the entry on the building itself. */
+const SUBJECT: Partial<Record<BuildingTypeId, string>> = {
+  warehouse: 'concept.temporalArbitrage',
+  researchLab: 'mech.research',
+  patentLab: 'mech.research',
+  clinic: 'mech.care',
+  recreationCentre: 'mech.care',
+  trainingCentre: 'mech.training',
+};
 
 /** Opens entries for what the company holds, trades, has built, can afford or is offered. */
 export function unlockFromState(state: GameState): void {
@@ -42,9 +52,11 @@ export function unlockFromState(state: GameState): void {
     }
   }
   for (const c of contracts) unlockCodex(state, `contract.${c.type}`);
-  if (buildings.some((b) => b.type === 'warehouse')) {
-    unlockCodex(state, 'concept.temporalArbitrage');
+  for (const b of buildings) {
+    const subject = SUBJECT[b.type];
+    if (subject) unlockCodex(state, subject);
   }
+  if (sections.length > 1) unlockCodex(state, 'mech.haulers');
   // Founding: rivals share the Moon from the first day.
   unlockCodex(state, 'mech.rivals');
   if (state.loans.some((l) => l.companyId === PLAYER)) {
@@ -66,6 +78,8 @@ export function unlockFromEvent(state: GameState, e: SimEvent): void {
       return open('concept.default');
     case 'bankrupt':
       return open('concept.bankruptcy');
+    case 'patentGranted':
+      return open('mech.patents', 'mech.licences');
   }
   if (!('companyId' in e) || e.companyId !== PLAYER) return;
   switch (e.t) {
@@ -77,6 +91,8 @@ export function unlockFromEvent(state: GameState, e: SimEvent): void {
         'concept.incomeStatement',
         'concept.cashFlow',
       );
+    case 'arrivals':
+      return open('mech.skills');
     case 'ratingChanged':
       return open('concept.creditRating');
     case 'dividendPaid':

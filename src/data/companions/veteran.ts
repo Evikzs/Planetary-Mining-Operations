@@ -132,4 +132,24 @@ export const VETERAN_LINES: Record<BeatId, string[]> = {
     "One of the rivals went under. Couldn't pay its debts. Its sections go to auction, and its shares are worth nothing now.",
     "Cheap ground, boss, and a new outfit takes its place in a couple of days. Bid on what fits our rock, not on what's cheap.",
   ],
+  'ev.firstLab': [
+    "Lab's open, boss. A room full of scientists, paid to stare at dirt. I've known drill crews that did it for less.",
+    'They need a target. Pick one thing for them to crack and line up what comes next. No target, and the work just piles up on the bench.',
+    'Some of it can be patented. First outfit to finish owns it, and the rest pay to use it. Five other outfits know that too.',
+  ],
+  'ev.firstPatent': [
+    'We hold a patent, boss. First one with our name on it. For two years nobody else uses that without paying us.',
+    "They pay once to get in, then again on the first of every month. We can't turn them down, and why would we.",
+    'I spent thirty years swinging tools some other outfit held the paper on. This is the better side of the desk.',
+  ],
+  'ev.patentLost': [
+    'Somebody beat us to the paper, boss. A rival just patented something our labs had on the list.',
+    "What we put into it isn't gone. It sits in a drawer until their patent runs out, and the labs go on to the next job.",
+    "If we can't wait, we buy a licence. They have to sell, and it works from day one. A lump up front, then a fee every month.",
+  ],
+  'ev.firstHaul': [
+    "First load's in. Our own goods, out of one depot and into another, and nobody else made a Mark on the trip.",
+    'That is how a thin section lives off a fat one. Say what the far depot should hold, and the haulers keep it there.',
+    'One pilot a shift for every hauler, remember. No pilot, and it just sits there looking expensive.',
+  ],
 };

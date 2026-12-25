@@ -1,4 +1,6 @@
+import { LAB_RP_PER_HOUR } from '../../data/balance';
 import { BUILDINGS, type BuildingTypeId } from '../../data/buildings';
+import { findBuilding } from '../build/construction';
 import { TICKS_PER_DAY } from '../clock';
 import { fail, OK, type CommandResult } from '../commands';
 import type { System } from '../engine';
@@ -87,6 +89,11 @@ function begin(state: GameState, beat: BeatId, first = false): void {
   else story.queue.push(beat);
 }
 
+/** A beat for the first of its kind; the next ones pass without a word. */
+function fireOnce(state: GameState, beat: BeatId): void {
+  if (!state.story.seen.includes(beat)) begin(state, beat);
+}
+
 function fireEventBeat(state: GameState, beat: BeatId, rest = EVENT_REST_MINUTES): void {
   const last = state.story.lastAt[beat];
   if (last !== undefined && state.tick - last < rest) return;
@@ -121,7 +128,7 @@ function onEvent(state: GameState, e: SimEvent): void {
       if (e.pct24h < -0.3) fireEventBeat(state, 'ev.priceCrash');
       break;
     case 'monthClosed':
-      if (!seen.includes('ev.firstClose')) begin(state, 'ev.firstClose');
+      fireOnce(state, 'ev.firstClose');
       break;
     case 'ratingChanged':
       if (RATINGS.indexOf(e.to) > RATINGS.indexOf(e.from)) fireEventBeat(state, 'ev.ratingCut');
@@ -133,6 +140,20 @@ function onEvent(state: GameState, e: SimEvent): void {
     case 'defaulted':
       fireEventBeat(state, 'ev.playerDefault');
       break;
+    case 'buildingCompleted': {
+      const b = findBuilding(state, e.buildingId);
+      if (b && LAB_RP_PER_HOUR[b.type]) fireOnce(state, 'ev.firstLab');
+      break;
+    }
+    case 'patentGranted':
+      fireOnce(state, 'ev.firstPatent');
+      break;
+    case 'nodeLost':
+      fireOnce(state, 'ev.patentLost');
+      break;
+    case 'haulDelivered':
+      fireOnce(state, 'ev.firstHaul');
+      break;
   }
 }
 
@@ -141,9 +162,7 @@ function onEvent(state: GameState, e: SimEvent): void {
 function onPublicEvent(state: GameState, e: SimEvent, unpaid: Set<number>): void {
   switch (e.t) {
     case 'auctionOpened':
-      if (e.companyId !== null && e.companyId !== PLAYER) {
-        if (!state.story.seen.includes('ev.rivalsIntro')) begin(state, 'ev.rivalsIntro');
-      }
+      if (e.companyId !== null && e.companyId !== PLAYER) fireOnce(state, 'ev.rivalsIntro');
       break;
     case 'auctionWon': {
       const lot = state.auctions.find((a) => a.id === e.auctionId);

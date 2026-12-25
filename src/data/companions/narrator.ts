@@ -40,4 +40,12 @@ export const NARRATOR_LINES: Record<BeatId, string[]> = {
     'Your company is in default. Lenders sell your stock until what is overdue is paid.',
   ],
   'ev.rivalBankrupt': ['A company went bankrupt. Its sections go to auction.'],
+  'ev.firstLab': ['Your first lab is open. Choose a node in the Research tab for it to work on.'],
+  'ev.firstPatent': [
+    'You hold your first patent. Other companies pay you for a licence to use it.',
+  ],
+  'ev.patentLost': [
+    'A rival patented a node on your list. Your points on it wait until the patent runs out.',
+  ],
+  'ev.firstHaul': ['A hauler delivered its first load to another of your sections.'],
 };

@@ -181,6 +181,41 @@ const OTHER: Record<string, CodexEntry> = {
     category: 'mechanics',
     body: "At the end of each game month the books close. The month's profit moves into retained earnings, buildings lose a 24th of their cost to depreciation, dividends are paid at the share you set, and lenders review your credit rating. Each closed month stays on record as a set of statements.",
   },
+  'mech.research': {
+    title: 'Research',
+    category: 'mechanics',
+    body: 'Scientists in a lab turn each shift into research points. The points go to the node your labs work on, and then down the queue. A finished node works at once for the whole company: faster rigs, cheaper buildings, a lower loan rate or something new to build. The tree has six branches. Finish a branch, and you can raise its main effect again, at a higher price each time. Points with no node to go to are kept.',
+  },
+  'mech.patents': {
+    title: 'Patents',
+    category: 'mechanics',
+    body: "Some nodes can be patented. The first company to finish one holds its patent. Until the patent runs out, other companies cannot research that node, and need a licence to use it. Points they had put into it wait. A patent lab's points count double toward these nodes. When a holder goes bankrupt, its patents go to auction. A patent that nobody buys ends, and the node opens to everyone.",
+  },
+  'mech.licences': {
+    title: 'Licences',
+    category: 'mechanics',
+    body: 'A licence lets you use a node that another company has patented. It works at once, and the holder cannot refuse to sell. You pay the price now and a royalty on the first day of each month. If you cannot pay the royalty, the licence ends and you owe nothing. When the patent runs out, you keep the node for free. Licences on your own patents bring you the same income, and research points with it.',
+  },
+  'mech.haulers': {
+    title: 'Haulers',
+    category: 'mechanics',
+    body: 'Haulers carry goods from one of your sections to another. You buy them in a rover garage, and each needs a pilot on every shift. Hauler rovers drive on haul roads, which join two neighbouring sections that you own. Hauler drones need research and power, but no road. A route sets the good, the two sections and a rule: keep a stock at the far end, or send what is above a stock at the near end.',
+  },
+  'mech.skills': {
+    title: 'Skills',
+    category: 'mechanics',
+    body: 'Each worker has one skill: miner, technician, engineer, scientist, pilot or crew member. Each job asks for one of them. Newcomers arrive at level 1 with the skill that your empty jobs need most. A higher level raises output, and the wage stays the same. A training centre raises levels and teaches other skills. No building has work for crew members yet.',
+  },
+  'mech.training': {
+    title: 'Training',
+    category: 'mechanics',
+    body: 'A training centre teaches while its own staff is on shift. A course raises a worker by one level, or teaches another skill at the cost of one level. The fee is due when the course starts. A trainee leaves the job, keeps home and wage, and looks for work again at the end. When every seat is taken, workers wait in a queue. Higher levels cost more and take longer.',
+  },
+  'mech.care': {
+    title: 'Medical care and recreation',
+    category: 'mechanics',
+    body: 'A small section looks after itself. A larger one needs a clinic for medical care and a recreation centre for rest. Each serves a number of residents while its technicians are on shift, and more at higher levels. The residents left out lose some morale, and some output with it. It is no emergency: air, water and food come first.',
+  },
   'mech.offline': {
     title: 'While you are away',
     category: 'mechanics',

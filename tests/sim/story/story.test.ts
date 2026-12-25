@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AUCTION } from '../../../src/data/auctions';
+import type { BuildingTypeId } from '../../../src/data/buildings';
 import { lotSection } from '../../../src/sim/auctions';
 import { NARRATOR_LINES } from '../../../src/data/companions/narrator';
 import { VETERAN_LINES } from '../../../src/data/companions/veteran';
@@ -7,11 +8,12 @@ import { ownSection, sectionState } from '../../../src/sim/build/sections';
 import { deserializeState, serializeState } from '../../../src/save/serialize';
 import { PLAYER } from '../../../src/sim/companies';
 import { applyCommand, createGame, step } from '../../../src/sim/engine';
-import { TUTORIAL } from '../../../src/sim/story/beats';
+import { BEATS, TUTORIAL, type BeatId } from '../../../src/sim/story/beats';
 import type { SimEvent } from '../../../src/sim/events';
 import { currentLine } from '../../../src/sim/story/story';
 import type { GameState } from '../../../src/sim/state';
 import { worldOf } from '../../../src/sim/world/luna';
+import { place, takeSection } from '../../helpers/game';
 
 const world = worldOf({ seed: 42 });
 const home = world.foundingSectionId;
@@ -297,6 +299,130 @@ describe('story', () => {
     });
     run(s, 1);
     expect(s.story.queue).toContain('ev.auctionLost');
+  });
+
+  it.each<[string, BeatId, string, (s: GameState, companyId: number) => SimEvent]>([
+    [
+      'research lab',
+      'ev.firstLab',
+      'mech.research',
+      (s, companyId) => ({
+        t: 'buildingCompleted',
+        companyId,
+        buildingId: place(s, 'researchLab').id,
+      }),
+    ],
+    [
+      'patent lab',
+      'ev.firstLab',
+      'mech.research',
+      (s, companyId) => ({
+        t: 'buildingCompleted',
+        companyId,
+        buildingId: place(s, 'patentLab').id,
+      }),
+    ],
+    [
+      'patent',
+      'ev.firstPatent',
+      'mech.patents',
+      (_s, companyId) => ({ t: 'patentGranted', companyId, nodeId: 'X4' }),
+    ],
+    [
+      'patent lost',
+      'ev.patentLost',
+      'mech.licences',
+      (_s, companyId) => ({ t: 'nodeLost', companyId, nodeId: 'X4' }),
+    ],
+    [
+      'haul',
+      'ev.firstHaul',
+      'mech.haulers',
+      (_s, companyId) => ({
+        t: 'haulDelivered',
+        companyId,
+        routeId: 1,
+        goodId: 'steel',
+        kg: 20_000,
+      }),
+    ],
+  ])("Ox speaks once of the player's first %s", (_name, beat, entry, event) => {
+    const s = founded();
+    const happen = (companyId: number) => {
+      s.pendingEvents.push(event(s, companyId));
+      run(s, 1);
+    };
+    happen(1);
+    expect(s.story.seen).not.toContain(beat);
+    happen(PLAYER);
+    expect(s.story.queue).toContain(beat);
+    expect(BEATS[beat].codex[0]).toBe(entry);
+    expect(s.story.codex).toContain(entry);
+    applyCommand(s, { t: 'storyAck', beatId: beat });
+    // Well past the rest that other event beats take.
+    run(s, 400);
+    happen(PLAYER);
+    expect(s.story.queue).not.toContain(beat);
+  });
+
+  it('a building that is no lab is no first lab', () => {
+    const s = founded();
+    s.pendingEvents.push({
+      t: 'buildingCompleted',
+      companyId: PLAYER,
+      buildingId: place(s, 'clinic').id,
+    });
+    run(s, 1);
+    expect(s.story.seen).not.toContain('ev.firstLab');
+  });
+
+  it.each<[BuildingTypeId, string]>([
+    ['researchLab', 'mech.research'],
+    ['patentLab', 'mech.research'],
+    ['clinic', 'mech.care'],
+    ['recreationCentre', 'mech.care'],
+    ['trainingCentre', 'mech.training'],
+    ['warehouse', 'concept.temporalArbitrage'],
+  ])('a first %s opens %s in the Codex', (type, entry) => {
+    const s = founded();
+    run(s, 60);
+    expect(s.story.codex).not.toContain(entry);
+    place(s, type);
+    run(s, 60);
+    expect(s.story.codex).toContain(entry);
+  });
+
+  it('newcomers, a second section and any patent open their Codex entries', () => {
+    const s = founded();
+    const opens = (entries: string[], first: () => void) => {
+      for (const id of entries) expect(s.story.codex).not.toContain(id);
+      first();
+      run(s, 60);
+      expect(s.story.codex).toEqual(expect.arrayContaining(entries));
+    };
+    // Nobody has a free bed yet, so nobody has come.
+    opens(['mech.skills'], () =>
+      s.pendingEvents.push({ t: 'arrivals', companyId: PLAYER, sectionId: home, count: 2 }),
+    );
+    opens(['mech.haulers'], () => takeSection(s));
+    // A rival's patent is news to all.
+    opens(['mech.patents', 'mech.licences'], () =>
+      s.pendingEvents.push({ t: 'patentGranted', companyId: 1, nodeId: 'X4' }),
+    );
+  });
+
+  it('the word about a town short of care leads to the Codex entry on care', () => {
+    const s = founded();
+    s.pendingEvents.push({
+      t: 'careShort',
+      companyId: PLAYER,
+      sectionId: home,
+      need: 'medical',
+    });
+    run(s, 1);
+    expect(s.story.queue).toContain('ev.careShort');
+    expect(BEATS['ev.careShort'].codex[0]).toBe('mech.care');
+    expect(s.story.codex).toContain('mech.care');
   });
 
   it('event beats fire at most once per 6 game hours', () => {

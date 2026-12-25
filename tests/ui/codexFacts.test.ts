@@ -52,6 +52,57 @@ describe('codex facts', () => {
     expect(bodies).not.toMatch(/LM 2,000|LM 30,000|2\.7%|5\.5%/);
   });
 
+  it('research, patents and licences show what they cost and bring', () => {
+    expect(codexFacts('mech.research')).toEqual([
+      {
+        label: 'Points for a node',
+        value: 'Tier 1: 300, tier 2: 700, tier 3: 1,500, tier 4: 3,000, tier 5: 6,000',
+      },
+      { label: 'Research lab', value: '72 points a day' },
+      { label: 'Patent lab', value: '96 points a day' },
+    ]);
+    expect(codexFacts('mech.patents')).toEqual([
+      { label: 'Can be patented', value: '16 of 50 nodes' },
+      { label: 'Runs for', value: '720 d' },
+    ]);
+    expect(codexFacts('mech.licences')).toEqual([
+      { label: 'Price', value: 'LM 30.00 for each point the node costs' },
+      { label: 'Royalty', value: '10% of the price a month' },
+      { label: 'Points for the holder', value: '1 for each LM 200.00' },
+    ]);
+  });
+
+  it('haulers, skills, training and care show theirs', () => {
+    expect(codexFacts('mech.haulers')).toEqual([
+      { label: 'Hauler rover', value: 'LM 4,000.00, 2 t Machinery. Carries 20 t.' },
+      {
+        label: 'Hauler drone',
+        value: 'LM 9,000.00, 1 t Machinery, 1 t Electronics. Carries 3 t.',
+      },
+      { label: 'Room in a garage', value: '2, and 1 more for each level' },
+    ]);
+    expect(codexFacts('mech.skills')).toEqual([
+      {
+        label: 'Wage a day',
+        value:
+          'Miner LM 90.00, technician LM 130.00, engineer LM 200.00, scientist LM 220.00, pilot LM 160.00, crew member LM 110.00',
+      },
+      { label: 'Levels', value: '1 to 5' },
+      { label: 'Output', value: '+10% for each level above 1' },
+    ]);
+    expect(codexFacts('mech.training')).toEqual([
+      { label: 'Next level', value: 'LM 1,000.00 and 1 d for each level reached' },
+      { label: 'Another skill', value: 'LM 2,500.00, 2 d' },
+      { label: 'Seats in a centre', value: '6' },
+    ]);
+    expect(codexFacts('mech.care')).toEqual([
+      { label: 'Needed past', value: '60 people' },
+      { label: 'A clinic serves', value: '120 people' },
+      { label: 'A recreation centre serves', value: '160 people' },
+      { label: 'Morale at stake', value: 'Medical care 8, recreation 6' },
+    ]);
+  });
+
   it('other entries have no data table', () => {
     expect(codexFacts('mech.sections')).toEqual([]);
   });

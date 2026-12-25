@@ -26,7 +26,11 @@ export type BeatId =
   | 'ev.rivalStake'
   | 'ev.auctionLost'
   | 'ev.playerDefault'
-  | 'ev.rivalBankrupt';
+  | 'ev.rivalBankrupt'
+  | 'ev.firstLab'
+  | 'ev.firstPatent'
+  | 'ev.patentLost'
+  | 'ev.firstHaul';
 
 export type HintCategory = 'tutorial' | 'economy' | 'alerts';
 
@@ -82,7 +86,7 @@ export const BEATS: Record<BeatId, BeatDef> = {
   'ev.shortageAir': alert,
   'ev.shortageWater': alert,
   'ev.shortageFood': alert,
-  'ev.careShort': alert,
+  'ev.careShort': { ...alert, codex: ['mech.care'] },
   'ev.strike': alert,
   'ev.emigration': alert,
   'ev.contractFailed': alert,
@@ -94,6 +98,10 @@ export const BEATS: Record<BeatId, BeatDef> = {
   'ev.auctionLost': economy,
   'ev.playerDefault': alert,
   'ev.rivalBankrupt': economy,
+  'ev.firstLab': { ...economy, codex: ['mech.research'] },
+  'ev.firstPatent': { ...economy, codex: ['mech.patents'] },
+  'ev.patentLost': { ...economy, codex: ['mech.licences'] },
+  'ev.firstHaul': { ...economy, codex: ['mech.haulers'] },
 };
 
 export const BEAT_IDS = Object.keys(BEATS) as BeatId[];
