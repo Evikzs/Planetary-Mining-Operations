@@ -6,6 +6,7 @@ export function visibleLayers(alt: number): {
   traffic: boolean;
   plotMarkers: boolean;
   buildings: boolean;
+  hauls: boolean;
 } {
   return {
     walkers: alt < 4,
@@ -14,5 +15,6 @@ export function visibleLayers(alt: number): {
     traffic: alt >= 30,
     plotMarkers: alt < 30,
     buildings: alt < 60,
+    hauls: alt < 60,
   };
 }

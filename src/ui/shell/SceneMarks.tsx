@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'preact/hooks';
-import { gameRenderer, reducedMotion, selection, uiScale, world } from '../../client/store';
+import { gameRenderer, motion, reducedMotion, selection, uiScale, world } from '../../client/store';
 import { BUILDINGS } from '../../data/buildings';
-import { ASSET_NAMES, PLOT_KIND_NAMES } from '../../data/copy';
+import { ASSET_NAMES, HAULER_NAMES, PLOT_KIND_NAMES } from '../../data/copy';
 import { GOODS } from '../../data/goods';
 import type { MapPick } from '../../render/renderer';
 import { SOL } from '../../render/system/sol';
@@ -47,9 +47,13 @@ function sitesOf(w: WorldView): Site[] {
   return out;
 }
 
-/** What a hover over the map names: buildings, buses and free plots, not the bare ground. */
+/** What a hover over the map names: buildings, vehicles and free plots, not the bare ground. */
 function nameOf(pick: MapPick, w: WorldView): string | null {
   if (pick.kind === 'rover') return 'Bus';
+  if (pick.kind === 'hauler') {
+    const haul = motion.value?.view.hauls.find((h) => h.id === pick.id);
+    return haul ? HAULER_NAMES[haul.kind] : null;
+  }
   if (pick.kind === 'section') return null;
   const plotId = pick.kind === 'plot' ? pick.id : w.buildings.find((b) => b.id === pick.id)?.plotId;
   const building = w.buildings.find((b) => b.plotId === plotId);

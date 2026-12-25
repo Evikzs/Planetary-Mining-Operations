@@ -36,7 +36,7 @@ function neighbours(): { s: GameState; next: number; length: number } {
 }
 
 describe('haul roads', () => {
-  it('follow the great circle between two hubs, a point every half unit', () => {
+  it('join two hubs, a point every quarter unit; the rules go by the straight way', () => {
     const { s, next, length } = neighbours();
     const { points } = haulPoints(s, HOME, next);
     const [from, to] = [hubDir(s, HOME), hubDir(s, next)];
@@ -47,8 +47,25 @@ describe('haul roads', () => {
     expect(angleBetween(points.at(-1)!, to)).toBeLessThan(1e-9);
     points.slice(1).forEach((p, i) => {
       expect(len(p)).toBeCloseTo(1, 9);
-      expect(angleBetween(points[i]!, p) * radius).toBeLessThanOrEqual(0.5 + 1e-9);
+      expect(angleBetween(points[i]!, p) * radius).toBeLessThan(0.3);
     });
+  });
+
+  it('bend round the plots on their way, so that no building stands on one', () => {
+    const s = founded();
+    const { sections, plots, radius } = worldOf(s);
+    for (const { id: a, neighbors } of sections) {
+      for (const b of neighbors.filter((n) => n > a)) {
+        const { points } = haulPoints(s, a, b);
+        const onWay = plots.filter(
+          (p) => p.kind !== 'hub' && (p.sectionId === a || p.sectionId === b),
+        );
+        const room = Math.min(
+          ...onWay.flatMap((p) => points.map((q) => angleBetween(p.dir, q) * radius)),
+        );
+        expect(room, `between ${a} and ${b}`).toBeGreaterThan(0.6);
+      }
+    }
   });
 
   it('cost LM 300 and a tonne of concrete a unit, and an hour for five', () => {

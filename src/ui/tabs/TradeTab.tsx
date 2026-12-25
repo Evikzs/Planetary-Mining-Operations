@@ -282,7 +282,7 @@ export function TradeTab() {
   if (!snap?.company || !founding) return <p>{ERROR_COPY.NOT_FOUNDED}</p>;
   const pick = selection.value;
   const w = world.value;
-  const picked = pick && w ? sectionOfPick(pick, w, motion.value?.view.trips ?? []) : null;
+  const picked = pick && w ? sectionOfPick(pick, w, motion.value?.view) : null;
   // The founding section comes first.
   const section = snap.sections.find((s) => s.id === picked) ?? founding;
   const m = snap.market.find((x) => x.goodId === good);

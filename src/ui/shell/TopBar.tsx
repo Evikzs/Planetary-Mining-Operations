@@ -209,7 +209,7 @@ export function TopBar() {
   const pick = selection.value;
   const w = world.value;
   if (!snap?.company) return null;
-  const picked = pick && w ? sectionOfPick(pick, w, motion.value?.view.trips ?? []) : null;
+  const picked = pick && w ? sectionOfPick(pick, w, motion.value?.view) : null;
   // The selected section, or else the founding one.
   const sectionId = (snap.sections.find((s) => s.id === picked) ?? snap.sections[0])?.id;
   const hub = w?.plots.find((p) => p.sectionId === sectionId && p.kind === 'hub');

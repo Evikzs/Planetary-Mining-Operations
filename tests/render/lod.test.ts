@@ -10,6 +10,7 @@ describe('level of detail', () => {
       traffic: false,
       plotMarkers: true,
       buildings: true,
+      hauls: true,
     };
     expect(visibleLayers(1.5)).toEqual(all);
     expect(visibleLayers(4)).toEqual({ ...all, walkers: false });
@@ -22,8 +23,9 @@ describe('level of detail', () => {
       traffic: true,
       plotMarkers: false,
       buildings: true,
+      hauls: true,
     });
-    expect(visibleLayers(60).buildings).toBe(false);
-    expect(visibleLayers(59.9).buildings).toBe(true);
+    expect(visibleLayers(60)).toMatchObject({ buildings: false, hauls: false });
+    expect(visibleLayers(59.9)).toMatchObject({ buildings: true, hauls: true });
   });
 });

@@ -1,5 +1,5 @@
 import { HAUL } from '../../data/balance';
-import { angleBetween, arc, type Vec3 } from '../../shared/vec3';
+import { add, angleBetween, arc, cross, dot, normalize, scale, type Vec3 } from '../../shared/vec3';
 import { pay, shortFor } from '../build/cost';
 import { hubDir, sectionState } from '../build/sections';
 import { fail, OK, type CommandResult } from '../commands';
@@ -10,13 +10,46 @@ import { newId, type GameState } from '../state';
 import { worldOf } from '../world/luna';
 import type { HaulerKind, HaulRoad } from './haulers';
 
-/** The line between the hubs of two sections, a point every half unit. */
+/** The room a road leaves round the middle of a plot, and how far off it starts to bend. */
+const PLOT_ROOM = 0.7;
+const BEND = 2.5;
+
+/**
+ * The line of a road between the hubs of two sections, a point every quarter unit: the great
+ * circle, bent round the plots on its way. The rules go by the length of the circle.
+ */
 export function haulPoints(
   state: GameState,
   a: number,
   b: number,
 ): { points: Vec3[]; length: number } {
-  return arc(hubDir(state, a), hubDir(state, b), worldOf(state).radius, 0.5);
+  const { plots, radius } = worldOf(state);
+  const [from, to] = [hubDir(state, a), hubDir(state, b)];
+  const { points, length } = arc(from, to, radius, 0.25);
+  const side = normalize(cross(from, to));
+  const ahead = cross(side, from);
+  const step = length / (points.length - 1);
+  // How far each point lies aside of the circle.
+  const off = points.map(() => 0);
+  for (const p of plots) {
+    if (p.kind === 'hub' || (p.sectionId !== a && p.sectionId !== b)) continue;
+    const along = Math.atan2(dot(p.dir, ahead), dot(p.dir, from)) * radius;
+    const aside = Math.asin(dot(p.dir, side)) * radius;
+    const gap = (off[Math.round(along / step)] ?? Infinity) - aside;
+    if (Math.abs(gap) >= PLOT_ROOM) continue;
+    const push = (gap < 0 ? -PLOT_ROOM : PLOT_ROOM) - gap;
+    off.forEach((o, i) => {
+      const t = Math.min(1, Math.abs(i * step - along) / BEND);
+      off[i] = o + push * (1 - t * t) ** 2;
+    });
+  }
+  const last = points.length - 1;
+  return {
+    points: points.map((p, i) =>
+      i === 0 || i === last ? p : normalize(add(p, scale(side, off[i]! / radius))),
+    ),
+    length,
+  };
 }
 
 export const hubDistance = (state: GameState, a: number, b: number): number =>

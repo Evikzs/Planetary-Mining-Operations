@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HAUL } from '../../../src/data/balance';
+import { HAUL, haulerLimit } from '../../../src/data/balance';
 import type { GoodId } from '../../../src/data/goods';
 import { ownSection, sectionState, storageCapKg } from '../../../src/sim/build/sections';
 import type { Command, CommandResult } from '../../../src/sim/commands';
@@ -8,7 +8,6 @@ import { applyCommand } from '../../../src/sim/engine';
 import type { SimEvent } from '../../../src/sim/events';
 import { booksBalanced, openBooks } from '../../../src/sim/finance/books';
 import {
-  haulerLimit,
   routeIssue,
   type Hauler,
   type HaulerKind,
@@ -796,6 +795,13 @@ describe('views', () => {
     expect(haulage.offers.some((o) => o.a === s.haulRoads[0]!.a && o.b === s.haulRoads[0]!.b)).toBe(
       false,
     );
+  });
+
+  it("say what a hauler takes with the company's research", () => {
+    const s = founded();
+    expect(buildUiSnapshot(s).haulage.loadKg).toEqual({ rover: 20_000, drone: 3_000 });
+    research(s, ['L3']);
+    expect(buildUiSnapshot(s).haulage.loadKg).toEqual({ rover: 25_000, drone: 3_750 });
   });
 
   it("show every company's haul roads and haulers on the map", () => {

@@ -4,6 +4,8 @@ import {
   ALL_MODEL_KEYS,
   buildModel,
   craneGeometry,
+  haulerDroneGeometry,
+  haulerRoverGeometry,
   MODEL_FOOTPRINT,
   scaffoldGeometry,
 } from '../../src/render/world/models';
@@ -45,9 +47,11 @@ describe('models', () => {
     check(buildModel(key, 1));
   });
 
-  it('the scaffold and the crane keep to the same rules', () => {
+  it('the scaffold, the crane and the haulers keep to the same rules', () => {
     check(scaffoldGeometry());
     check(craneGeometry());
+    check(haulerRoverGeometry());
+    check(haulerDroneGeometry());
   });
 
   it('some windows of the homes can be dark', () => {

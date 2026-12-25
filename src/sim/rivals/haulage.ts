@@ -1,9 +1,9 @@
-import { BUFFER_HOURS, HAUL } from '../../data/balance';
+import { BUFFER_HOURS, HAUL, haulerLimit } from '../../data/balance';
 import type { BuildingDef } from '../../data/buildings';
 import type { GoodId } from '../../data/goods';
 import { nominalOutputTph, inputTargetsKg } from '../build/buffers';
 import type { Command } from '../commands';
-import { dailyLoadKg, haulerLimit } from '../haul/haulers';
+import { dailyLoadKg } from '../haul/haulers';
 import { haulRoadCost, roadBetween } from '../haul/roads';
 import { isUnlocked } from '../research/modifiers';
 import { worldOf } from '../world/luna';

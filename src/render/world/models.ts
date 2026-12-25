@@ -705,6 +705,55 @@ export function busGeometry(): BufferGeometry {
   return scaled(p).rotateY(Math.PI / 2);
 }
 
+/** A hauler rover: a cab before two ore containers, on six wheels. 12 × 4.6 m, nose along +x. */
+export function haulerRoverGeometry(): BufferGeometry {
+  const p = [
+    box(3, 0.6, 11.4, 0, 1.2, 0, K.steelDark),
+    box(3.4, 2.7, 2.6, 0, 1.6, 4.3, K.orange),
+    box(3.1, 1, 0.15, 0, 2.9, 5.6, K.glass, { glow: ['#ffd9a0', 1] }),
+    box(2.4, 0.35, 1.2, 0, 4.3, 3.9, K.steel),
+  ];
+  for (const z of [0.7, -3.5]) {
+    p.push(box(3.5, 2.5, 3.7, 0, 1.9, z, K.bone), box(3.6, 0.2, 3.8, 0, 4.4, z, K.lid));
+  }
+  for (const s of [-1, 1]) {
+    for (const z of [4, -1.4, -4.2]) {
+      p.push(cyl(1.1, 1.1, 0.9, 10, s * 1.85, 0.65, z, K.tyre, { rz: Math.PI / 2 }));
+    }
+    p.push(
+      box(0.6, 0.35, 0.1, s * 1.1, 1.9, 5.65, K.steel, { glow: ['#fff1cf', 5] }),
+      box(0.4, 0.25, 0.1, s * 1.1, 1.4, -5.7, K.steel, { glow: ['#ff3b2f', 2] }),
+    );
+  }
+  return scaled(p).rotateY(Math.PI / 2);
+}
+
+/**
+ * A cargo drone: no air to push against, so four engine pods carry a frame, with the container
+ * slung under it. 8 × 8 m, nose along +x.
+ */
+export function haulerDroneGeometry(): BufferGeometry {
+  const p = [
+    box(1, 0.5, 9.4, 0, 3.6, 0, K.steelDark, { ry: Math.PI / 4 }),
+    box(1, 0.5, 9.4, 0, 3.6, 0, K.steelDark, { ry: -Math.PI / 4 }),
+    box(3, 1.1, 4.2, 0, 3.9, 0, K.ceramic),
+    box(2.6, 0.6, 0.15, 0, 4.2, 2.1, K.glass, { glow: COOL }),
+    box(2.4, 2.2, 5, 0, 1.3, 0, K.ochre),
+    box(0.4, 0.3, 0.4, 0, 5, -1.4, K.steel, { glow: ['#ff3b2f', 4] }),
+  ];
+  for (const x of [-3.4, 3.4]) {
+    for (const z of [-3.4, 3.4]) {
+      p.push(
+        ball(1.1, 8, x, 4.1, z, K.bone),
+        cyl(0.4, 0.9, 1.1, 8, x, 2.2, z, K.steel, { glow: COOL }),
+        box(0.18, 3.4, 0.18, x * 1.15, 0, z * 1.15, K.steelDark),
+        box(0.9, 0.15, 0.9, x * 1.15, 0, z * 1.15, K.steel),
+      );
+    }
+  }
+  return scaled(p).rotateY(Math.PI / 2);
+}
+
 /**
  * Fable's walker, 1.8 m tall, facing +z. `tintMask` marks the suit, which takes the walker's
  * colour; `limb` is (swing direction, pivot height) for arms and legs.

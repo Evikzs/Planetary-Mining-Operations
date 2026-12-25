@@ -5,12 +5,14 @@ interface Places {
   buildings: readonly { id: number; plotId: number }[];
 }
 
+/** What is under way on the map. */
+interface Moving {
+  trips: readonly { id: number; sectionId: number }[];
+  hauls: readonly { id: number; hops: readonly number[] }[];
+}
+
 /** The section a map selection lies in; null when it no longer exists. */
-export function sectionOfPick(
-  pick: MapPick,
-  w: Places,
-  trips: readonly { id: number; sectionId: number }[],
-): number | null {
+export function sectionOfPick(pick: MapPick, w: Places, moving: Moving | undefined): number | null {
   const plotSection = (plotId: number | undefined) =>
     w.plots.find((p) => p.id === plotId)?.sectionId ?? null;
   switch (pick.kind) {
@@ -21,7 +23,10 @@ export function sectionOfPick(
     case 'building':
       return plotSection(w.buildings.find((b) => b.id === pick.id)?.plotId);
     case 'rover':
-      return trips.find((t) => t.id === pick.id)?.sectionId ?? null;
+      return moving?.trips.find((t) => t.id === pick.id)?.sectionId ?? null;
+    case 'hauler':
+      // The section it left.
+      return moving?.hauls.find((h) => h.id === pick.id)?.hops[0] ?? null;
     case 'body':
       return null;
   }

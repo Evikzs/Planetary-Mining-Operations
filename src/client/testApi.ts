@@ -20,6 +20,8 @@ export interface TestApi {
   setCamera(lat: number, lon: number, alt: number, heading: number): void;
   /** Where a plot's pick sphere shows on screen, in CSS pixels; null when out of sight. */
   project(plotId: number): { x: number; y: number } | null;
+  /** Where a thing of the map shows on screen, in CSS pixels; null when out of sight. */
+  locate(pick: MapPick): { x: number; y: number } | null;
   /** Selects as a click on the map would. */
   select(pick: MapPick | null): void;
 }
@@ -49,6 +51,7 @@ export function installTestApi(client: SimClient): void {
       const plot = world.value?.plots.find((p) => p.id === plotId);
       return (plot && gameRenderer.value?.project(plot.dir, 0.2)) ?? null;
     },
+    locate: (pick) => gameRenderer.value?.screenBox(pick) ?? null,
     select(pick) {
       selection.value = pick;
     },

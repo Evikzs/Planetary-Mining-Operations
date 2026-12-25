@@ -40,6 +40,7 @@ import { SystemView, type BodyMark } from './system/systemView';
 import { localHour, sunDirection, windowsLit } from './sun';
 import { BeltLayer } from './world/beltLayer';
 import { BuildingLayer } from './world/buildingLayer';
+import { HaulLayer } from './world/haulLayer';
 import { createSceneUniforms, glowTexture } from './world/kit';
 import { LightLayer } from './world/lightLayer';
 import { PlotPicker } from './world/picking';
@@ -57,6 +58,7 @@ export interface RenderStats {
   chunksVisible: number;
   chunksPending: number;
   rovers: number;
+  haulers: number;
   crates: number;
   walkers: number;
 }
@@ -64,7 +66,7 @@ export interface RenderStats {
 /** What a click on the map hit. Not named Pick: that would shadow TypeScript's Pick<T, K>. */
 export interface MapPick {
   /** 'body': a world of Sol in the system view, by its index in SOL. */
-  kind: 'plot' | 'building' | 'rover' | 'section' | 'body';
+  kind: 'plot' | 'building' | 'rover' | 'hauler' | 'section' | 'body';
   id: number;
 }
 
@@ -131,8 +133,8 @@ const START_DIR = normalize([0, -0.6, 0.8]);
 const START_ALTITUDE = 200;
 /** One turn of the Moon in four minutes. */
 const SPIN_RADIANS_PER_MS = (2 * Math.PI) / 240_000;
-/** A bus is small: a click this close to one, in CSS pixels, picks it. */
-const BUS_REACH_PX = 22;
+/** Buses and haulers are small: a click this close to one, in CSS pixels, picks it. */
+const MOVER_REACH_PX = 22;
 
 const SUN_STRENGTH = 1.25;
 /** Sky light on an airless world: a little grey by day, a little cold light by night. */
@@ -205,11 +207,13 @@ export function createRenderer(canvas: HTMLCanvasElement, opts: RendererOptions)
   const roads = new RoadLayer(scene, terrain, radius);
   const belts = new BeltLayer(scene, terrain, radius, u, opts.reducedMotion);
   const rovers = new RoverLayer(scene, terrain, radius, u, glow);
+  const haulers = new HaulLayer(scene, terrain, radius, u);
   const walkers = new WalkerLayer(scene, terrain, radius, u, opts.reducedMotion);
   const traffic = new TrafficLayer(scene, terrain, radius);
   const lights = new LightLayer(scene, terrain, radius, u, glow, opts.reducedMotion);
   layers.push(
     { update: (time, _cam, view) => rovers.update(time, view), dispose: () => rovers.dispose() },
+    { update: (time, _cam, view) => haulers.update(time, view), dispose: () => haulers.dispose() },
     { update: (time, _cam, view) => walkers.update(time, view), dispose: () => walkers.dispose() },
     { update: (_time, _cam, view) => traffic.update(view), dispose: () => traffic.dispose() },
     { update: (_time, _cam, view) => roads.update(view), dispose: () => roads.dispose() },
@@ -551,11 +555,14 @@ export function createRenderer(canvas: HTMLCanvasElement, opts: RendererOptions)
 
   function pick(x: number, y: number): MapPick | null {
     if (!world || width === 0 || height === 0) return null;
-    const bus = rovers.nearest((at) => {
+    const distance = (at: Vector3): number => {
       const p = screenOf(at);
       return p ? Math.hypot(p.x - x, p.y - y) : Infinity;
-    }, BUS_REACH_PX);
+    };
+    const bus = rovers.nearest(distance, MOVER_REACH_PX);
     if (bus !== null) return { kind: 'rover', id: bus };
+    const hauler = haulers.nearest(distance, MOVER_REACH_PX);
+    if (hauler !== null) return { kind: 'hauler', id: hauler };
     raycaster.setFromCamera(new Vector2((x / width) * 2 - 1, 1 - (y / height) * 2), camera);
     const onPlot = picker.pick(raycaster);
     if (onPlot) return onPlot;
@@ -575,6 +582,7 @@ export function createRenderer(canvas: HTMLCanvasElement, opts: RendererOptions)
       roads.setWorld(w);
       belts.setWorld(w);
       traffic.setWorld(w);
+      haulers.setWorld(w);
       lights.setWorld(w);
       const doors = new Map(w.plots.map((p) => [p.id, p.dir]));
       walkers.setDoors(
@@ -599,6 +607,7 @@ export function createRenderer(canvas: HTMLCanvasElement, opts: RendererOptions)
       motion = { view, anchorRealMs, timescale };
       belts.setMotion(view);
       rovers.setTrips(view.trips);
+      haulers.setHauls(view.hauls);
       walkers.setTrips(view.trips);
       traffic.setTrips(view.trips, view.tick);
     },
@@ -614,8 +623,9 @@ export function createRenderer(canvas: HTMLCanvasElement, opts: RendererOptions)
       if (!world || p.kind === 'section' || p.kind === 'body') return null;
       let base: Vector3;
       let lift: number;
-      if (p.kind === 'rover') {
-        const at = rovers.positionOf(p.id);
+      const moves = p.kind === 'rover' || p.kind === 'hauler';
+      if (moves) {
+        const at = (p.kind === 'rover' ? rovers : haulers).positionOf(p.id);
         if (!at) return null;
         base = spot.copy(at);
         lift = 0.12;
@@ -635,7 +645,7 @@ export function createRenderer(canvas: HTMLCanvasElement, opts: RendererOptions)
       return {
         x: (a.x + top.x) / 2,
         y: (a.y + top.y) / 2,
-        size: Math.min(320, Math.max(26, tall * (p.kind === 'rover' ? 2.4 : 1.6))),
+        size: Math.min(320, Math.max(26, tall * (moves ? 2.4 : 1.6))),
       };
     },
     stats: () => ({
@@ -646,6 +656,7 @@ export function createRenderer(canvas: HTMLCanvasElement, opts: RendererOptions)
       chunksVisible: globe.stats().visible,
       chunksPending: globe.stats().pending,
       rovers: rovers.shown,
+      haulers: haulers.shown,
       crates: belts.shown,
       walkers: walkers.shown,
     }),

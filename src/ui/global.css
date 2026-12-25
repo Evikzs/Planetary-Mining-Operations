@@ -1945,15 +1945,84 @@ select option {
 
 .orders .meta {
   display: block;
+  text-wrap: balance;
 }
 
-/* A patent's lot opens under its line. */
-.orders li:has(> .auction) {
+/* A patent's lot, a question or a form opens under its line. */
+.orders li:has(> .auction, > .confirm) {
   flex-wrap: wrap;
 }
 
-.orders .auction {
+.orders .auction,
+.orders .confirm,
+.orders .order-form {
   flex-basis: 100%;
+}
+
+.orders .confirm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.orders .confirm p {
+  flex-basis: 100%;
+}
+
+.orders .confirm .action {
+  margin: 0;
+}
+
+.haulage > .options {
+  margin-top: var(--space-2);
+}
+
+.haulage > h4 {
+  margin-top: var(--space-4);
+}
+
+/* A route: what it does and what can be done with it, then its haulers. */
+.routes li {
+  flex-wrap: wrap;
+}
+
+.routes li > :first-child {
+  flex: 1;
+}
+
+.route-tools,
+.steppers,
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.steppers {
+  flex-basis: 100%;
+  gap: var(--space-5);
+}
+
+.steppers:empty {
+  display: none;
+}
+
+.route-tools .action,
+.stepper .action {
+  min-height: 28px;
+  margin: 0;
+  padding: 3px 9px;
+}
+
+.stepper {
+  color: var(--dust);
+}
+
+.stepper .num {
+  min-width: 1.2em;
+  color: var(--chalk);
+  text-align: center;
 }
 
 .orders .action.quiet {

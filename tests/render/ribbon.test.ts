@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ribbonGeometry } from '../../src/render/world/ribbon';
+import { dashes, ribbonGeometry } from '../../src/render/world/ribbon';
 import { cross, dot, len, normalize, scale, sub, type Vec3 } from '../../src/shared/vec3';
 
 // A gentle arc over a 100-unit sphere.
@@ -30,6 +30,12 @@ describe('ribbon', () => {
       // Opposite sides of the centre, across the path.
       expect(dot(sub(left, p), sub(right, p))).toBeLessThan(0);
     });
+  });
+
+  it('dashes cover every other stretch of a line, from its first point', () => {
+    const parts = dashes(points, 2);
+    expect(parts).toEqual([points.slice(0, 3), points.slice(4, 7)]);
+    expect(dashes(points.slice(0, 6), 2)).toEqual([points.slice(0, 3), points.slice(4, 6)]);
   });
 
   it('faces up: every triangle normal points along the surface normal', () => {

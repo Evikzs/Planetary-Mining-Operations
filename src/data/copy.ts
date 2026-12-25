@@ -3,6 +3,7 @@ import type { CommandError } from '../sim/commands';
 import type { CompanyId } from '../sim/companies';
 import type { SimEvent } from '../sim/events';
 import type { BuildingStatus, Priority } from '../sim/state';
+import type { HaulerKind, RouteIssue } from '../sim/haul/haulers';
 import type { NewsItem } from '../sim/news';
 import type { PlotKind } from '../sim/world/types';
 import { formatMoney } from '../ui/format';
@@ -142,6 +143,19 @@ export const SKILL_NAMES: Record<Skill, string> = {
   scientist: 'Scientists',
   pilot: 'Pilots',
   crew: 'Crew',
+};
+
+export const HAULER_NAMES: Record<HaulerKind, string> = {
+  rover: 'Hauler rover',
+  drone: 'Hauler drone',
+};
+
+/** Why a haul route moves nothing. */
+export const ROUTE_ISSUE: Record<RouteIssue, string> = {
+  NO_HAULER: 'No hauler serves it.',
+  NO_ROAD: 'No finished road joins these sections.',
+  NO_PILOT: 'No pilot is free in the garage.',
+  NOTHING_TO_MOVE: 'Nothing to move now.',
 };
 
 export const PRIORITY_NAMES: Record<Priority, string> = {

@@ -1,4 +1,6 @@
 import { expect, type Page } from '@playwright/test';
+import type { BuildingTypeId } from '../src/data/buildings';
+import type { GoodId } from '../src/data/goods';
 import { formatMoney } from '../src/ui/format';
 
 /**
@@ -60,4 +62,42 @@ export async function bidOnNeighbour(page: Page, ceilingLm: number): Promise<num
   await expect(lot).toContainText(formatMoney(ceilingLm * 100));
   await page.evaluate(() => window.__pmo.freeze(false));
   return id;
+}
+
+/** Buys goods at market and waits until they stand in the first section's depot. */
+export async function buyGoods(page: Page, goodId: GoodId, qtyKg: number): Promise<void> {
+  const stock = () => page.evaluate((g) => window.__pmo.ui()!.sections[0]!.stockKg[g] ?? 0, goodId);
+  const before = await stock();
+  const result = await page.evaluate(
+    (order) => {
+      const sectionId = window.__pmo.ui()!.sections[0]!.id;
+      return window.__pmo.send({
+        t: 'placeOrder',
+        side: 'buy',
+        kind: 'market',
+        sectionId,
+        ...order,
+      });
+    },
+    { goodId, qtyKg },
+  );
+  expect(result).toEqual({ ok: true });
+  await expect.poll(stock).toBeGreaterThan(before + qtyKg / 2);
+}
+
+/** Builds on free plots of the demo's section, with prefab parts from the market. */
+export async function buildInDemo(page: Page, types: BuildingTypeId[]): Promise<void> {
+  await buyGoods(page, 'prefabStructures', 60_000);
+  const results = await page.evaluate((wanted) => {
+    const w = window.__pmo.world()!;
+    const used = new Set(w.buildings.map((b) => b.plotId));
+    const home = window.__pmo.ui()!.sections[0]!.id;
+    const free = w.plots.filter(
+      (p) => p.sectionId === home && p.kind === 'build' && !used.has(p.id),
+    );
+    return Promise.all(
+      wanted.map((type, i) => window.__pmo.send({ t: 'build', plotId: free[i]!.id, type })),
+    );
+  }, types);
+  expect(results).toEqual(types.map(() => ({ ok: true })));
 }

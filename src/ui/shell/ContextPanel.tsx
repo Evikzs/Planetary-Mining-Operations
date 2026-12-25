@@ -6,6 +6,7 @@ import {
   BUILDING_ROLE,
   BUILDING_STATUS,
   ERROR_COPY,
+  HAULER_NAMES,
   PLOT_KIND_NAMES,
   PRIORITY_NAMES,
   SKILL_NAMES,
@@ -14,10 +15,10 @@ import { GOOD_IDS, GOODS } from '../../data/goods';
 import { MINERALS, type Mineral } from '../../data/minerals';
 import type { MapPick } from '../../render/renderer';
 import { airWord, SOL, starsByDay } from '../../render/system/sol';
-import { busLoad, type Trip } from '../../shared/trips';
+import { busLoad } from '../../shared/trips';
 import { PLAYER } from '../../sim/companies';
 import type { Inventory } from '../../sim/inventory';
-import type { UiSnapshot, WorldView } from '../../sim/views';
+import type { MotionView, UiSnapshot, WorldView } from '../../sim/views';
 import { AuctionPanel, OpenAuction } from '../components/AuctionPanel';
 import { formatGameDuration, formatMass, formatNumber } from '../format';
 import { Icon } from '../icons';
@@ -164,9 +165,9 @@ function roverView(
   id: number,
   w: WorldView,
   snap: UiSnapshot | null,
-  trips: readonly Trip[],
+  moving: MotionView | undefined,
 ): View | null {
-  const trip = trips.find((t) => t.id === id);
+  const trip = moving?.trips.find((t) => t.id === id);
   if (!trip || !snap) return null;
   const load = busLoad(trip, snap.tick);
   const facts: Fact[] = [{ label: 'Riders', value: String(load.aboard), num: true }];
@@ -194,20 +195,39 @@ function roverView(
   };
 }
 
+const ownerName = (w: WorldView, sectionId: number): string => {
+  const owner = w.sections.find((s) => s.id === sectionId)?.owner ?? null;
+  if (owner === PLAYER) return 'You';
+  if (owner === null) return 'Lunar Authority';
+  return w.companies.find((c) => c.id === owner)?.name ?? 'A rival';
+};
+
+function haulerView(
+  id: number,
+  w: WorldView,
+  snap: UiSnapshot | null,
+  moving: MotionView | undefined,
+): View | null {
+  const haul = moving?.hauls.find((h) => h.id === id);
+  if (!haul || !snap) return null;
+  const { kind, hops, goodId, kg, arriveTick } = haul;
+  return {
+    title: HAULER_NAMES[kind],
+    role: 'Carries goods between two depots.',
+    facts: [
+      { label: 'Owner', value: ownerName(w, hops[0]!) },
+      { label: 'Load', value: goodId ? `${GOODS[goodId].name} ${formatMass(kg)}` : 'Empty' },
+      { label: 'From', value: `Section ${hops[0]}` },
+      { label: 'To', value: `Section ${hops.at(-1)}` },
+      { label: 'Arrives in', value: formatGameDuration(arriveTick - snap.tick), num: true },
+    ],
+  };
+}
+
 function sectionView(id: number, w: WorldView, snap: UiSnapshot | null): View | null {
   const s = w.sections.find((x) => x.id === id);
   if (!s) return null;
-  const facts: Fact[] = [
-    {
-      label: 'Owner',
-      value:
-        s.owner === PLAYER
-          ? 'You'
-          : s.owner === null
-            ? 'Lunar Authority'
-            : (w.companies.find((c) => c.id === s.owner)?.name ?? 'A rival'),
-    },
-  ];
+  const facts: Fact[] = [{ label: 'Owner', value: ownerName(w, id) }];
   const mine = snap?.sections.find((x) => x.id === id);
   if (mine) {
     facts.push(
@@ -273,7 +293,7 @@ function describe(
   pick: MapPick,
   w: WorldView,
   snap: UiSnapshot | null,
-  trips: readonly Trip[],
+  moving: MotionView | undefined,
 ): View | null {
   switch (pick.kind) {
     case 'plot': {
@@ -284,7 +304,9 @@ function describe(
     case 'building':
       return buildingView(pick.id, w, snap);
     case 'rover':
-      return roverView(pick.id, w, snap, trips);
+      return roverView(pick.id, w, snap, moving);
+    case 'hauler':
+      return haulerView(pick.id, w, snap, moving);
     case 'section':
       return sectionView(pick.id, w, snap);
     case 'body':
@@ -296,7 +318,7 @@ function describe(
 export function ContextPanel() {
   const pick = selection.value;
   const w = world.value;
-  const view = pick && w ? describe(pick, w, ui.value, motion.value?.view.trips ?? []) : null;
+  const view = pick && w ? describe(pick, w, ui.value, motion.value?.view) : null;
   if (!view) return null;
   return (
     <aside class="context-panel card" data-testid="context-panel" aria-label={view.title}>

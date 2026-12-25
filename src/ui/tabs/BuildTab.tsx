@@ -17,11 +17,10 @@ import {
   PRIORITY_NAMES,
   SKILL_NAMES,
 } from '../../data/copy';
-import { GOOD_IDS, GOODS } from '../../data/goods';
-import { researchName, UNLOCKED_BY } from '../../data/research';
+import { GOODS } from '../../data/goods';
+import { UNLOCKED_BY } from '../../data/research';
 import type { MapPick } from '../../render/renderer';
 import type { Command } from '../../sim/commands';
-import type { Inventory } from '../../sim/inventory';
 import type { Priority } from '../../sim/state';
 import type { UiSnapshot, WorldView } from '../../sim/views';
 import {
@@ -33,11 +32,11 @@ import {
   timeLeft,
 } from '../components/AuctionPanel';
 import { ErrorText, useCommand } from '../components/command';
-import { formatGameDuration, formatMass, formatMoney } from '../format';
+import { GarageHaulers, Haulage } from '../components/Haulage';
+import { Confirm, Offer, readyIn, type Means } from '../components/Offer';
+import { formatMass, formatMoney } from '../format';
 import { sectionOfPick } from '../shell/sectionOf';
-import { activeTab } from '../shell/tabs';
 import { nameOf } from './FinanceTab';
-import { owned } from './researchText';
 
 type Plot = WorldView['plots'][number];
 type Built = WorldView['buildings'][number];
@@ -102,39 +101,6 @@ export function purposeText(def: BuildingDef, plot: Plot): string | null {
   }
 }
 
-const readyIn = (hours: number): string => `Ready in ${formatGameDuration(hours * 60)}.`;
-
-/** Cash and materials, each marked when this section's depot or the bank falls short. */
-function Needs({
-  cost,
-  stock,
-  cash,
-}: {
-  cost: BuildingDef['cost'];
-  stock: Inventory;
-  cash: number;
-}) {
-  const short = <span class="visually-hidden"> (not enough)</span>;
-  return (
-    <p class="needs">
-      <span class={cash < cost.cents ? 'num short' : 'num'}>
-        {formatMoney(cost.cents)}
-        {cash < cost.cents && short}
-      </span>
-      {GOOD_IDS.filter((g) => cost.materials[g]).map((g) => {
-        const kg = Math.round(cost.materials[g]! * 1000);
-        const low = (stock[g] ?? 0) < kg;
-        return (
-          <span key={g} class={low ? 'short' : undefined}>
-            {GOODS[g].name} {formatMass(kg)}
-            {low && short}
-          </span>
-        );
-      })}
-    </p>
-  );
-}
-
 function PlotList({ plots, w, pick }: { plots: Plot[]; w: WorldView; pick: MapPick | null }) {
   const names = namePlots(plots);
   const on = new Map(w.buildings.map((b) => [b.plotId, b]));
@@ -169,16 +135,9 @@ function PlotList({ plots, w, pick }: { plots: Plot[]; w: WorldView; pick: MapPi
   );
 }
 
-function PlotOptions(props: {
-  plot: Plot;
-  name: string;
-  stock: Inventory;
-  cash: number;
-  run: Run;
-}) {
-  const { plot, stock, cash, run } = props;
+function PlotOptions(props: { plot: Plot; name: string; means: Means; run: Run }) {
+  const { plot, means, run } = props;
   const k = ui.value?.buildFactor ?? 1;
-  const research = ui.value?.research;
   const types = BUILDABLE.filter(
     (d) => d.plot === plot.kind && (!plot.deposit || d.depositGoods.includes(plot.deposit.goodId)),
   );
@@ -193,79 +152,31 @@ function PlotOptions(props: {
         </p>
       ) : (
         <ul class="options">
-          {types.map((d) => {
-            const purpose = purposeText(d, plot);
-            const node = UNLOCKED_BY[d.id];
-            const locked = node !== undefined && !(research && owned(research, node));
-            return (
-              <li key={d.id} class="option">
-                <div class="option-head">
-                  <h4>{d.name}</h4>
-                  {locked ? (
-                    <button
-                      type="button"
-                      class="action small quiet"
-                      onClick={() => (activeTab.value = 'research')}
-                    >
-                      Open Research
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      class="action small"
-                      aria-label={`Build ${d.name}`}
-                      onClick={() => void run({ t: 'build', plotId: plot.id, type: d.id })}
-                    >
-                      Build
-                    </button>
-                  )}
-                </div>
-                {locked && <p>Research {researchName(node)} first.</p>}
-                {purpose && <p>{purpose}</p>}
-                <Needs cost={scaledCost(d.cost, k)} stock={stock} cash={cash} />
-                <p class="meta">
-                  {powerText(d.powerKw)} {jobsText(d.jobs)} {readyIn(d.buildHours * k)}
-                </p>
-              </li>
-            );
-          })}
+          {types.map((d) => (
+            <li key={d.id} class="option">
+              <Offer
+                title={d.name}
+                verb="Build"
+                label={`Build ${d.name}`}
+                node={UNLOCKED_BY[d.id]}
+                purpose={purposeText(d, plot)}
+                cost={scaledCost(d.cost, k)}
+                means={means}
+                note={`${powerText(d.powerKw)} ${jobsText(d.jobs)} ${readyIn(d.buildHours * k)}`}
+                onTake={() => void run({ t: 'build', plotId: plot.id, type: d.id })}
+              />
+            </li>
+          ))}
         </ul>
       )}
     </section>
   );
 }
 
-function Demolish({ onConfirm }: { onConfirm: () => void }) {
-  const [asking, setAsking] = useState(false);
-  if (!asking) {
-    return (
-      <button type="button" class="action quiet" onClick={() => setAsking(true)}>
-        Demolish
-      </button>
-    );
-  }
-  return (
-    <div class="confirm" role="group" aria-label="Demolish">
-      <p>Demolish this building? You get 25% of its cost back.</p>
-      <button type="button" class="action danger" onClick={onConfirm}>
-        Demolish
-      </button>
-      <button type="button" class="action quiet" onClick={() => setAsking(false)}>
-        Keep it
-      </button>
-    </div>
-  );
-}
-
-function BuildingManager(props: {
-  b: Built;
-  live: UiSnapshot['buildings'][number] | undefined;
-  stock: Inventory;
-  cash: number;
-  run: Run;
-}) {
-  const { b, live, stock, cash, run } = props;
-  const k = ui.value?.buildFactor ?? 1;
+function BuildingManager(props: { b: Built; snap: UiSnapshot; means: Means; run: Run }) {
+  const { b, snap, means, run } = props;
+  const live = snap.buildings.find((x) => x.id === b.id);
+  const k = snap.buildFactor;
   const def = BUILDINGS[b.type];
   const status = live?.status ?? b.status;
   const busy = status === 'constructing' || status === 'upgrading';
@@ -279,18 +190,14 @@ function BuildingManager(props: {
       <p>{busy ? `${BUILDING_STATUS[status]}, ${progress}%` : BUILDING_STATUS[status]}</p>
       {upgradable && !busy && (
         <div class="option">
-          <div class="option-head">
-            <h4>Upgrade to level {b.level + 1}</h4>
-            <button
-              type="button"
-              class="action small"
-              onClick={() => void run({ t: 'upgrade', buildingId: b.id })}
-            >
-              Upgrade
-            </button>
-          </div>
-          <Needs cost={scaledCost(upgradeCost(def, b.level), k)} stock={stock} cash={cash} />
-          <p class="meta">{readyIn(upgradeHours(def, b.level) * k)} It stops working until then.</p>
+          <Offer
+            title={`Upgrade to level ${b.level + 1}`}
+            verb="Upgrade"
+            cost={scaledCost(upgradeCost(def, b.level), k)}
+            means={means}
+            note={`${readyIn(upgradeHours(def, b.level) * k)} It stops working until then.`}
+            onTake={() => void run({ t: 'upgrade', buildingId: b.id })}
+          />
         </div>
       )}
       {b.level >= MAX_LEVEL && <p>{ERROR_COPY.MAX_LEVEL}</p>}
@@ -330,9 +237,14 @@ function BuildingManager(props: {
           </select>
         </label>
       )}
+      {b.type === 'roverGarage' && status !== 'constructing' && (
+        <GarageHaulers garage={b} snap={snap} means={means} run={run} />
+      )}
       {b.type !== 'depot' && (
-        <Demolish
+        <Confirm
           key={b.id}
+          verb="Demolish"
+          question="Demolish this building? You get 25% of its cost back."
           onConfirm={() =>
             void run({ t: 'demolish', buildingId: b.id }).then((ok) => {
               if (ok) selection.value = { kind: 'plot', id: b.plotId };
@@ -422,32 +334,24 @@ export function BuildTab() {
   const w = world.value;
   const founding = snap?.sections[0];
   if (!snap?.company || !w || !founding) return <p>{ERROR_COPY.NOT_FOUNDED}</p>;
-  const sectionId = (pick && sectionOfPick(pick, w, motion.value?.view.trips ?? [])) ?? founding.id;
+  const sectionId = (pick && sectionOfPick(pick, w, motion.value?.view)) ?? founding.id;
   const mine = snap.sections.find((s) => s.id === sectionId);
+  const means = mine ? { stock: mine.stockKg, cash: snap.cashCents } : null;
   const section = w.sections.find((s) => s.id === sectionId);
   const plots = w.plots
     .filter((p) => p.sectionId === sectionId)
     .sort((a, b) => PLOT_ORDER[a.kind] - PLOT_ORDER[b.kind] || a.id - b.id);
   const { plot, building } = focusOf(pick, w);
   let focus = <p>Pick a plot to see what you can build there.</p>;
-  if (mine && building) {
-    focus = (
-      <BuildingManager
-        b={building}
-        live={snap.buildings.find((x) => x.id === building.id)}
-        stock={mine.stockKg}
-        cash={snap.cashCents}
-        run={run}
-      />
-    );
-  } else if (mine && plot) {
+  if (means && building) {
+    focus = <BuildingManager b={building} snap={snap} means={means} run={run} />;
+  } else if (means && plot) {
     focus = (
       <PlotOptions
         key={plot.id}
         plot={plot}
         name={namePlots(plots).get(plot.id) ?? PLOT_KIND_NAMES[plot.kind]}
-        stock={mine.stockKg}
-        cash={snap.cashCents}
+        means={means}
         run={run}
       />
     );
@@ -468,6 +372,7 @@ export function BuildTab() {
       ) : (
         section?.owner != null && <p>{nameOf(snap)(section.owner)} owns this section.</p>
       )}
+      <Haulage snap={snap} sectionId={sectionId} means={means} run={run} />
       <ErrorText error={error} />
       <LandAndAuctions snap={snap} sectionId={sectionId} owned={section?.owner != null} />
     </div>

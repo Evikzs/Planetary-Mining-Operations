@@ -171,6 +171,9 @@ export const HAUL = {
   },
 } as const;
 
+/** Haulers a garage has room for at its level. */
+export const haulerLimit = (level: number): number => HAUL.perGarage + level - 1;
+
 export const MARKET = {
   meanReversion: 0.3,
   momentum: 0.1,

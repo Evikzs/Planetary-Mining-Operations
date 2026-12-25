@@ -1,4 +1,4 @@
-import { HAUL, scrapCents } from '../../data/balance';
+import { HAUL, haulerLimit, scrapCents } from '../../data/balance';
 import { GOODS, type GoodId } from '../../data/goods';
 import { ROVER_SPEED } from '../../shared/scale';
 import { pay, shortFor } from '../build/cost';
@@ -68,10 +68,7 @@ export interface Hauler {
 /** Why a route moves nothing. */
 export type RouteIssue = 'NO_HAULER' | 'NO_ROAD' | 'NO_PILOT' | 'NOTHING_TO_MOVE';
 
-/** Haulers a garage has room for at its level. */
-export const haulerLimit = (level: number): number => HAUL.perGarage + level - 1;
-
-const fullLoadKg = (state: GameState, co: CompanyId, kind: HaulerKind): number =>
+export const fullLoadKg = (state: GameState, co: CompanyId, kind: HaulerKind): number =>
   Math.round(HAUL[kind].kg * modifiersOf(state, co).haulers);
 
 /** Minutes of one trip, with the stop at its start. */

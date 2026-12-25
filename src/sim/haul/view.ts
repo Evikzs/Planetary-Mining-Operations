@@ -2,7 +2,13 @@ import type { GoodId } from '../../data/goods';
 import type { CompanyId } from '../companies';
 import type { GameState } from '../state';
 import { worldOf } from '../world/luna';
-import { routeIssue, type HaulerKind, type HaulRoute, type RouteIssue } from './haulers';
+import {
+  fullLoadKg,
+  routeIssue,
+  type HaulerKind,
+  type HaulRoute,
+  type RouteIssue,
+} from './haulers';
 import { haulRoadCost, roadBetween } from './roads';
 
 /** A company's haul roads, haulers and routes, and the roads it could build. */
@@ -19,6 +25,8 @@ export interface HaulageView {
   routes: (Omit<HaulRoute, 'companyId'> & { issue: RouteIssue | null })[];
   /** Pairs of its sections that touch and have no road yet. */
   offers: { a: number; b: number; cents: number; concreteKg: number; hours: number }[];
+  /** What a hauler takes on one trip, with the company's research. */
+  loadKg: Record<HaulerKind, number>;
 }
 
 export function haulageView(state: GameState, co: CompanyId): HaulageView {
@@ -65,5 +73,6 @@ export function haulageView(state: GameState, co: CompanyId): HaulageView {
         (b) => ({ a, b, ...haulRoadCost(state, co, a, b) }),
       ),
     ),
+    loadKg: { rover: fullLoadKg(state, co, 'rover'), drone: fullLoadKg(state, co, 'drone') },
   };
 }

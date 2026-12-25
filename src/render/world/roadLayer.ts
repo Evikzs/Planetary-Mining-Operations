@@ -1,23 +1,20 @@
-import {
-  BufferGeometry,
-  Float32BufferAttribute,
-  Mesh,
-  MeshLambertMaterial,
-  Uint32BufferAttribute,
-  type Object3D,
-} from 'three';
+import { Mesh, MeshLambertMaterial, type Object3D } from 'three';
 import type { Terrain } from '../../shared/terrain';
 import { normalize, scale, type Vec3 } from '../../shared/vec3';
 import type { WorldView } from '../../sim/views';
 import { kit } from '../../ui/tokens';
 import type { GlobeCameraState } from '../camera/globeCamera';
 import { visibleLayers } from './lod';
-import { ribbonGeometry } from './ribbon';
+import { haulLines, mergeRibbons, ribbonGeometry, type Ribbon } from './ribbon';
 
 const WIDTH = 0.18;
+const HAUL_WIDTH = 0.3;
 const LIFT = 0.02;
 
-/** Dark asphalt ribbons draped over the ground; from altitude 30 the traffic lines take over. */
+/**
+ * Dark asphalt ribbons draped over the ground, the haul roads wider than the rest; from altitude
+ * 30 the traffic lines take over.
+ */
 export class RoadLayer {
   private readonly material = new MeshLambertMaterial({
     color: kit.road,
@@ -25,7 +22,7 @@ export class RoadLayer {
     polygonOffsetFactor: -2,
     polygonOffsetUnits: -2,
   });
-  private readonly built = new Map<number, ReturnType<typeof ribbonGeometry>>();
+  private readonly built = new Map<string, Ribbon[]>();
   private mesh: Mesh | null = null;
 
   constructor(
@@ -35,35 +32,13 @@ export class RoadLayer {
   ) {}
 
   setWorld(w: WorldView): void {
-    const parts = w.roads.map((road) => {
-      let r = this.built.get(road.id);
-      if (!r) {
-        r = this.ribbon(road.points);
-        this.built.set(road.id, r);
-      }
-      return r;
-    });
-    const positions = new Float32Array(parts.reduce((n, r) => n + r.positions.length, 0));
-    const normals = new Float32Array(positions.length);
-    const indices = new Uint32Array(parts.reduce((n, r) => n + r.indices.length, 0));
-    let [v, i] = [0, 0];
-    for (const r of parts) {
-      positions.set(r.positions, v * 3);
-      normals.set(r.normals, v * 3);
-      indices.set(
-        r.indices.map((x) => x + v),
-        i,
-      );
-      v += r.positions.length / 3;
-      i += r.indices.length;
-    }
-    const g = new BufferGeometry();
-    g.setAttribute('position', new Float32BufferAttribute(positions, 3));
-    g.setAttribute('normal', new Float32BufferAttribute(normals, 3));
-    g.setIndex(new Uint32BufferAttribute(indices, 1));
+    const parts = [
+      ...w.roads.flatMap((r) => this.ribbons(`${r.id}`, [r.points], WIDTH)),
+      ...w.haulRoads.flatMap((r) => this.ribbons(`${r.id}:${r.built}`, haulLines(r), HAUL_WIDTH)),
+    ];
     this.mesh?.removeFromParent();
     this.mesh?.geometry.dispose();
-    this.mesh = new Mesh(g, this.material);
+    this.mesh = new Mesh(mergeRibbons(parts), this.material);
     this.mesh.receiveShadow = true;
     this.parent.add(this.mesh);
   }
@@ -78,10 +53,16 @@ export class RoadLayer {
     this.material.dispose();
   }
 
+  private ribbons(key: string, lines: Vec3[][], width: number): Ribbon[] {
+    const kept = this.built.get(key) ?? lines.map((line) => this.ribbon(line, width));
+    this.built.set(key, kept);
+    return kept;
+  }
+
   /** A road's strip, each edge vertex set on the ground beneath it. */
-  private ribbon(dirs: Vec3[]): ReturnType<typeof ribbonGeometry> {
+  private ribbon(dirs: Vec3[], width: number): Ribbon {
     const at = (d: Vec3): Vec3 => scale(d, this.radius + this.terrain.height(d) + LIFT);
-    const r = ribbonGeometry(dirs.map(at), dirs, WIDTH);
+    const r = ribbonGeometry(dirs.map(at), dirs, width);
     for (let k = 0; k < r.positions.length; k += 3) {
       const d = normalize([r.positions[k]!, r.positions[k + 1]!, r.positions[k + 2]!]);
       r.positions.set(at(d), k);

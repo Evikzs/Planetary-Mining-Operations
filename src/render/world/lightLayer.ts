@@ -38,6 +38,7 @@ import { plotYaw, standAt } from './placement';
 const M = 1 / METRES_PER_UNIT;
 const LAMP_STEP = 36 * M;
 const LAMP_SIDE = 5 * M;
+const HAUL_LAMP_SIDE = 7.5 * M;
 const BEACON_PULSE = 2.4;
 
 type Light = 'home' | 'work' | 'life' | 'cool';
@@ -134,6 +135,7 @@ export class LightLayer {
   setWorld(w: WorldView): void {
     const key = [
       w.roads.map((r) => `${r.id}:${r.points.length}`).join(','),
+      w.haulRoads.map((r) => `${r.id}:${r.built}`).join(','),
       w.buildings
         .map((b) => `${b.id}:${b.type}:${b.level}:${b.status === 'constructing'}`)
         .join(','),
@@ -154,7 +156,10 @@ export class LightLayer {
       if (p)
         placed.push({ key: `asset:${a.asset}` as ModelKey, dir: p.dir, plotId: p.id, level: 1 });
     }
-    const lamps = w.roads.flatMap((r) => this.lampsAlong(r.points));
+    const lamps = [
+      ...w.roads.flatMap((r) => this.lampsAlong(r.points, LAMP_SIDE)),
+      ...w.haulRoads.flatMap((r) => (r.built ? this.lampsAlong(r.points, HAUL_LAMP_SIDE) : [])),
+    ];
     this.buildLamps(lamps);
     this.buildPools(lamps, placed);
     this.buildBeacons(placed);
@@ -200,7 +205,7 @@ export class LightLayer {
   }
 
   /** Lamps every 36 m, sides taking turns; each faces the road. */
-  private lampsAlong(points: Vec3[]): { at: Vec3; toRoad: Vec3 }[] {
+  private lampsAlong(points: Vec3[], aside: number): { at: Vec3; toRoad: Vec3 }[] {
     const out: { at: Vec3; toRoad: Vec3 }[] = [];
     let next = LAMP_STEP / 2;
     let walked = 0;
@@ -213,7 +218,7 @@ export class LightLayer {
         const dir = normalize(add(a, scale(sub(b, a), f)));
         const side = scale(normalize(cross(normalize(sub(b, a)), dir)), k % 2 ? 1 : -1);
         out.push({
-          at: normalize(add(dir, scale(side, LAMP_SIDE / this.radius))),
+          at: normalize(add(dir, scale(side, aside / this.radius))),
           toRoad: scale(side, -1),
         });
         next += LAMP_STEP;

@@ -21,5 +21,13 @@ export function cubicBezierEase(
   };
 }
 
+/** A long run: up to speed over the first `ramp` share of the time, steady, and down again. */
+export function cruiseEase(t: number, ramp: number): number {
+  if (t <= 0) return 0;
+  if (t > 0.5) return 1 - cruiseEase(1 - t, ramp);
+  const speed = 1 / (1 - ramp);
+  return t < ramp ? (speed * t * t) / (2 * ramp) : speed * (t - ramp / 2);
+}
+
 /** Machines: slow off the mark, quick through the middle, a soft stop. */
 export const industrialEase = cubicBezierEase(0.65, 0, 0.25, 1);
