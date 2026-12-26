@@ -47,6 +47,7 @@ Two rules are easy to break:
 ## Known limits
 
 - The bot's money target (3 to 5 times the founding value in 60 days) is checked on seed 42, which ends at 4.4. Seeds 7 and 1234 end at 5.3 and 5.6.
+- The balance is checked for 60 days only. Prices climb with the colony, and wages do not. At day 150 most goods cost 3 to 4 times their base price, and oxygen and water 6 to 9 times (seeds 42 and 7, five rivals, an idle player). M3's central banks and cycles must take this into account.
 - The Haulage block says "You have no haulers yet." and does not say that a rover garage must stand first.
 - `RoadLayer` keeps the ribbons of removed roads until the page reloads, a few kB each.
 
