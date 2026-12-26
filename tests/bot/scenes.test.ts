@@ -3,7 +3,10 @@ import { makeBenchState, makeDemoState, makeRivalBenchState } from '../../bot/sc
 import { BUILDINGS, type BuildingTypeId } from '../../src/data/buildings';
 import { tripDuration } from '../../src/shared/trips';
 import { formatGameDate } from '../../src/sim/clock';
+import { PLAYER } from '../../src/sim/companies';
+import { applyCommand } from '../../src/sim/engine';
 import { checkInvariants } from '../../src/sim/invariants';
+import { patentOn } from '../../src/sim/research/state';
 import { run } from '../helpers/game';
 
 describe('scenes', () => {
@@ -89,13 +92,32 @@ describe('scenes', () => {
     }
     expect(s.haulers.some((h) => h.kind === 'drone')).toBe(true);
 
-    // An hour in, the labs have points, the courses run and most haulers are on their way.
+    // An hour in, the courses run and most haulers are on their way.
+    const points = () =>
+      s.companies.map((c) => Object.values(c.research.progress).reduce((sum, rp) => sum + rp, 0));
+    const before = points();
     run(s, 60);
     for (const c of s.companies) {
-      expect(Object.values(c.research.progress).some((rp) => rp > 0)).toBe(true);
       expect(s.training.some((t) => t.companyId === c.id && t.centreId !== null)).toBe(true);
     }
     expect(s.haulers.filter((h) => h.run).length).toBeGreaterThan(s.haulers.length / 2);
+    // The 06:00 shift takes its places, and all labs make points.
+    run(s, 240);
+    points().forEach((rp, co) => expect(rp, `points of ${co}`).toBeGreaterThan(before[co]!));
     expect(checkInvariants(s)).toEqual([]);
+  }, 30_000);
+
+  it('the rivals of the rival bench race for a patent, which the player can win', () => {
+    const holderAfterTwoDays = (enter: boolean) => {
+      const s = makeRivalBenchState(1);
+      expect(s.companies.filter((c) => c.research.active === 'S7')).toHaveLength(5);
+      if (enter) expect(applyCommand(s, { t: 'research', nodeId: 'S7' })).toEqual({ ok: true });
+      run(s, 48, 'coarse');
+      // The race is over: whoever lost it works on something else.
+      expect(s.companies.filter((c) => c.research.active === 'S7')).toEqual([]);
+      return patentOn(s, 'S7')!.holder;
+    };
+    expect(holderAfterTwoDays(false)).not.toBe(PLAYER);
+    expect(holderAfterTwoDays(true)).toBe(PLAYER);
   }, 30_000);
 });

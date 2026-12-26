@@ -1,5 +1,5 @@
 import { BUILDINGS, type BuildingTypeId, type RecipeId, type Skill } from '../src/data/buildings';
-import type { NodeId } from '../src/data/research';
+import { NODES, TIER_RP, type NodeId } from '../src/data/research';
 import { createBelt } from '../src/sim/build/belts';
 import { plotOccupied } from '../src/sim/build/construction';
 import { addBuilding, gridFor, ownSection, sectionState } from '../src/sim/build/sections';
@@ -237,7 +237,12 @@ const BENCH_DONE: NodeId[] = [
   'F2',
   'E1',
 ];
-const BENCH_QUEUE: NodeId[] = ['X3', 'X7', 'X9', 'P3', 'S3', 'S6'];
+const BENCH_QUEUE: NodeId[] = ['X3', 'X7', 'X9', 'P3', 'S3'];
+/**
+ * The rivals race for this patent and need these points for it. The player, who works on something
+ * else, needs fewer: who turns to it on the first day wins.
+ */
+const BENCH_RACE = { nodeId: 'S7', rivalsNeedRp: 200, playerNeedsRp: 50 } as const;
 /** One patent for each company, which licenses the next two of the list as well. */
 const BENCH_PATENTS: NodeId[] = ['L5', 'X4', 'P4', 'P5', 'L6', 'S4'];
 /** Enough courses to fill a level 10 training centre twice. */
@@ -251,7 +256,7 @@ function must(s: GameState, cmd: Command, co: CompanyId): void {
   if (!result.ok) throw new Error(`bench ${cmd.t}: ${result.error}`);
 }
 
-/** Every company with a patent, two licences and its labs at work. */
+/** Every company with a patent, two licences and its labs at work; the rivals in a race. */
 function researchBench(s: GameState): void {
   s.companies.forEach((c, k) => {
     for (const id of [...BENCH_DONE, BENCH_PATENTS[k]!]) finishNode(s, c.id, id, []);
@@ -261,8 +266,17 @@ function researchBench(s: GameState): void {
       const nodeId = BENCH_PATENTS[(k + next) % BENCH_PATENTS.length]!;
       must(s, { t: 'buyLicence', nodeId }, c.id);
     }
-    for (const nodeId of BENCH_QUEUE) must(s, { t: 'queueResearch', nodeId }, c.id);
   });
+  const { nodeId: race, rivalsNeedRp, playerNeedsRp } = BENCH_RACE;
+  for (const { id, research } of s.companies) {
+    const rival = id !== PLAYER;
+    // The race starts even: without the points that the licences brought their holders.
+    research.points = 0;
+    research.progress[race] = TIER_RP[NODES[race].tier] - (rival ? rivalsNeedRp : playerNeedsRp);
+    for (const nodeId of rival ? [race, ...BENCH_QUEUE] : BENCH_QUEUE) {
+      must(s, { t: 'queueResearch', nodeId }, id);
+    }
+  }
 }
 
 /**
