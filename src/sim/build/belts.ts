@@ -293,6 +293,7 @@ function stepLane(
 ) {
   const { from, to } = ends;
   const wasJammed = lane.jammed;
+  const toDepot = belt.targetId === undefined && lane === belt.out;
   lane.jammed = deliver(lane, ends, state.tick, ctx.mode === 'coarse');
   if (ctx.mode === 'fine') {
     const [load] = !lane.jammed && lane.batches.length < belt.transitTicks + 1 ? ends.loads() : [];
@@ -316,10 +317,10 @@ function stepLane(
       budget -= kg;
     }
     // A full depot leaves goods behind.
-    const toDepot = belt.targetId === undefined && lane === belt.out;
     lane.jammed = toDepot && totalKg(from) > 0 && ends.space('regolith') === 0;
   }
-  if (lane.jammed && !wasJammed) {
+  // Goods that wait for room at a building are no news: it uses up what it has.
+  if (toDepot && lane.jammed && !wasJammed) {
     const companyId = sectionOwner(state, belt.sectionId) ?? PLAYER;
     ctx.events.push({ t: 'beltJammed', beltId: belt.id, companyId });
   }

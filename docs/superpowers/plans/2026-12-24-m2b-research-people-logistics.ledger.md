@@ -29,3 +29,4 @@ Final: Ruling: a fault found on a picture after the fix pass is fixed all the sa
 Final: fixed (M2a, and one line of M2b) six kinds of news speak to the player as "you" — "speaks to the player as "you"" RED→GREEN, suite 834 unit + 63 timed = 897/897
 Final: minor (deferred): the result of a closed auction says "Won by You for ..."
 Final: minor (deferred): a date in the research chart can break at its hyphens ("until 2093-", then "02-19")
+Final: fixed (M2b, same ruling; found in a second read of all sentences) the nodes that lower recipe inputs made belts report "jammed. Its depot is full." while the depot had room — "goods that wait for room at a building are no jam" RED→GREEN, suite 835 unit + 63 timed = 898/898

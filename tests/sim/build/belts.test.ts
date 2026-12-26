@@ -339,6 +339,20 @@ describe('the belt tools', () => {
     expect(smelter.input).toEqual({ ilmenite: 8000 });
   });
 
+  it('goods that wait for room at a building are no jam', () => {
+    const { s, mine, smelter, direct } = linked();
+    smelter.input = { ilmenite: 7400 };
+    mine.output = { ilmenite: 300 };
+    depotOf(s).ilmenite = 300;
+    const fromDepot = beltOf(s, smelter);
+    run(s, 1);
+    // Two nodes lower what the smelter keeps while the goods are on their way.
+    research(s, ['P5', 'P8']);
+    const events = run(s, Math.max(direct.transitTicks, fromDepot.transitTicks) + 1);
+    expect([direct.out.batches, fromDepot.in.batches].map((b) => b.length)).toEqual([1, 1]);
+    expect(events.filter((e) => e.t === 'beltJammed')).toEqual([]);
+  });
+
   it('target stock, its depot belt and its direct belts together never pass two hours of input', () => {
     const { s, mine, smelter, direct } = linked();
     // A second source, and the depot is full of the same ore.
