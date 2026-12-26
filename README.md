@@ -3,7 +3,7 @@
 A desktop game about a mining conglomerate. You start with one section of the Moon. You win rights at auction, complete contracts and trade in a deep, real-world economy. You expand to other planets, other star systems and the galaxy.
 
 - A desktop game for mouse and keyboard. The end goal is a release on Steam.
-- Status: the Moon slice (milestone M1), the economy core (M2a), the desktop conversion (D1) and the art redo (A1) are playable. Five AI rivals share the Moon with you: you bid against them for land, borrow, trade shares and read your books. Next, M2b: research and patents, new needs and skills, haulers, and road and belt editing.
+- Status: the Moon slice (milestone M1), the economy core (M2a, M2b), the desktop conversion (D1) and the art redo (A1) are playable. Five AI rivals share the Moon with you: you bid against them for land, race them for patents, borrow, trade shares and read your books. Next, M3: Mars and the group. Two requests of the owner wait for a decision: [terraforming](docs/superpowers/specs/2026-12-26-t1-terraforming-design.md) and [better-looking cities](docs/superpowers/specs/2026-12-26-a2-city-overhaul-brief.md).
 - The look (A1): Fable's design language. A sun that follows the game clock, so settlements light up at dusk; one low-poly kit for every building, bus and worker; a quiet HUD of survey notes. The [design shell](https://github.com/Evikzs/Planetary-Mining-Operations/tree/design/fable-shell) is the reference.
 
 ## Play
@@ -23,20 +23,20 @@ The game needs WebGL 2 and a window of at least 1280 × 720. In a browser, use t
 
 ## Controls
 
-| Action                                  | Mouse and keys                                                                        |
-| --------------------------------------- | ------------------------------------------------------------------------------------- |
-| Pause or resume                         | `Space`, or the Pause button                                                          |
-| Speed 1×, 2×, 4×, 8×                    | `1` to `4`, or the speed buttons                                                      |
-| Pan                                     | Left-drag, or `W` `A` `S` `D`                                                         |
-| Turn                                    | Right-drag, or `Q` and `E`                                                            |
-| Zoom                                    | Mouse wheel, or `+` and `-`; down to street level                                     |
-| Lock north                              | `N`, or click the compass                                                             |
-| Change the view                         | The depth gauge on the left: System, Orbit, Region, Town, Street                      |
-| The view of Sol                         | Keep zooming out past high orbit, or click Sol at the top left                        |
-| Select a plot, building, bus or section | Click it; a world in the view of Sol too                                              |
-| Let go of the selection, cancel         | Right-click the map                                                                   |
-| Open a tab                              | `B` Build, `P` People, `T` Trade, `F` Finance, `C` Contracts, `K` Codex, `O` Settings |
-| Close a panel                           | `Esc`, or the close button                                                            |
+| Action                                  | Mouse and keys                                                                                      |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| Pause or resume                         | `Space`, or the Pause button                                                                        |
+| Speed 1×, 2×, 4×, 8×                    | `1` to `4`, or the speed buttons                                                                    |
+| Pan                                     | Left-drag, or `W` `A` `S` `D`                                                                       |
+| Turn                                    | Right-drag, or `Q` and `E`                                                                          |
+| Zoom                                    | Mouse wheel, or `+` and `-`; down to street level                                                   |
+| Lock north                              | `N`, or click the compass                                                                           |
+| Change the view                         | The depth gauge on the left: System, Orbit, Region, Town, Street                                    |
+| The view of Sol                         | Keep zooming out past high orbit, or click Sol at the top left                                      |
+| Select a plot, building, bus or section | Click it; a world in the view of Sol too                                                            |
+| Let go of the selection, cancel         | Right-click the map; with a road or belt tool, it takes the last click back                         |
+| Open a tab                              | `B` Build, `P` People, `R` Research, `T` Trade, `F` Finance, `C` Contracts, `K` Codex, `O` Settings |
+| Close a panel                           | `Esc`, or the close button                                                                          |
 
 Hover over a control to see what it does and its key. Settings lists every key, and "Interface size" scales the interface from 80% to 150%.
 
@@ -62,6 +62,28 @@ The Finance tab (`F`) holds the company's money.
 - **Ratios and rating:** lenders grade the company from AAA to D at each close. The grade sets the loan rate and the credit line.
 - **Loans and credit:** loans of 3, 6 or 12 months, and a credit line to draw and repay at any time.
 - **Shares:** your company is listed. Set a dividend, issue up to 20% more shares a month, or buy shares back. Buy and sell rivals' shares; a holder of 20% or more is named in the news.
+
+## Research
+
+The Research tab (`R`) shows 50 nodes in six branches. A finished node works at once for the whole company.
+
+- Build a research lab. Its scientists make points for the node in work. Queue up to five more nodes.
+- Some nodes can be patented. The first company to finish one holds the patent for two game years. Nobody else can research that node, but anyone can buy a licence: a price at once, then a royalty on the first day of each month.
+- A company that cannot pay a royalty loses the licence and owes nothing.
+- Finish a branch, and you can raise its main effect again and again, at a higher price each time.
+
+## People
+
+- Six skills: miner, technician, engineer, scientist, pilot and crew. Crew has no work until ships arrive.
+- A section with more than 60 people needs a clinic and a recreation centre, or morale falls.
+- A training centre raises a worker's level or teaches another skill. Choose workers in the People tab, or retrain a number of one skill to another.
+
+## Haulage, roads and belts
+
+- Build a haul road between two neighbouring sections that you own, in the Build tab under "Haulage". Buy hauler rovers in a rover garage; each needs a pilot on every shift. Hauler drones need research, but no road.
+- A route sets the good, the two sections and a rule: keep a stock at the far end, or send what is above a stock at the near end.
+- "Edit roads" in a section's panel adds roads and takes them away.
+- A building's panel leads its belt past up to four points, and puts up a belt straight to a building that takes its goods.
 
 ## Develop
 
@@ -97,7 +119,7 @@ Development builds read these URL flags: `?seed=42`, `?timescale=60` (1 to 600),
 - [Game design specification](docs/superpowers/specs/2026-10-27-planetary-mining-operations-design.md)
 - [D1 design: the desktop conversion](docs/superpowers/specs/2026-11-12-d1-desktop-conversion-design.md), its [plan](docs/superpowers/plans/2026-11-12-d1-desktop-conversion.md) and [handover](docs/superpowers/plans/2026-11-12-d1-handover.md)
 - [A1 design: the art redo](docs/superpowers/specs/2026-11-17-a1-art-redo-design.md)
-- [M2b design: research, people and logistics](docs/superpowers/specs/2026-11-12-m2b-research-people-logistics-design.md)
+- [M2b design: research, people and logistics](docs/superpowers/specs/2026-11-12-m2b-research-people-logistics-design.md), its [plan](docs/superpowers/plans/2026-12-24-m2b-research-people-logistics.md) and [handover](docs/superpowers/plans/2026-12-24-m2b-handover.md)
 - [T1 design: terraforming](docs/superpowers/specs/2026-12-26-t1-terraforming-design.md) (requested, not built)
 - [A2 brief: the city overhaul](docs/superpowers/specs/2026-12-26-a2-city-overhaul-brief.md) (requested, not designed)
 - [M0–M1 implementation plan](docs/superpowers/plans/2026-10-27-m0-m1-foundations-moon-slice.md)

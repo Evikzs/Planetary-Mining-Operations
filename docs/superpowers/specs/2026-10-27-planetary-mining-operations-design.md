@@ -67,6 +67,7 @@ This is a personal project. The owner plays it with friends. The end goal is a r
 | M2b design (2026-11-12) | Research and patents get the most depth. Patents: licence or wait, at a formula price the holder cannot refuse. 50 nodes, then repeatable efficiency research. Haulers: rovers on haul roads and drones on arcs. Pilots drive haulers; crew has no jobs until M4. Roads and belts can be edited. Rivals research, license and haul too. Details: [M2b design](2026-11-12-m2b-research-people-logistics-design.md). |
 | Desktop (2026-11-12) | The mobile version is dropped. A desktop game in Electron, with the web build kept as a playtest link. Mouse and keyboard, minimum window 1280×720, UI scale. Hybrid time: pause and speeds 1×–8×, offline catch-up as a setting. All graphics are placeholder until a later redo. Steam is the end goal. Details: [D1 design](2026-11-12-d1-desktop-conversion-design.md). |
 | Art (2026-11-17) | The art redo comes now, in Fable's design language (the reference is on the branch `design/fable-shell`). The sun follows the game clock; the camera reaches street level; a first view of Sol sits above orbit. Details: [A1 design](2026-11-17-a1-art-redo-design.md). |
+| M2b built (2026-12-26) | Built as designed. The balance bot moved one number and two rival rules. (1) A finished contract brings 3–9 colonists, not 4–12: rivals finish more contracts now, so the colony and its prices grew too fast. (2) A rival bids for one piece of bare land at a time, and only when it digs or refines on every section it holds: one rival had bought 48 of 60 sections and worked two. (3) A rival puts up a solar array before a building that its section cannot power: two thirds of the rivals' buildings had stood dark at day 60, now one in six. After it, the bot ends 60 days on seed 42 at 4.4 times the founding value, with 8 nodes and 1 patent. |
 | Terraforming (2026-12-26) | Wanted: a cute and satisfying way to shape the ground. A dig gives regolith and new building space for city infrastructure. How it works is a proposal that waits for the owner's review. Details: [T1 design](2026-12-26-t1-terraforming-design.md). |
 | Cities (2026-12-26) | The cities need an overhaul to look better. Not designed yet. Details: [A2 brief](2026-12-26-a2-city-overhaul-brief.md). |
 
@@ -161,7 +162,7 @@ All buildings have upgrade levels 1–10. Full list in Appendix B.
 ### 4.6 Logistics
 
 - **Inside a section:** conveyor belts between plots.
-- **Between sections on one body:** hauler rovers on roads, or hauler drones on great-circle arcs.
+- **Between sections on one body:** hauler rovers on haul roads, or hauler drones on great-circle arcs.
 - **Surface to orbit:** mass driver (bulk, unmanned) or spaceport (anything).
 - **Between bodies:** freighters. Travel time depends on the current orbital positions. The same route is faster or slower at different times. The Solar map shows the current travel time for each route.
 

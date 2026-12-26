@@ -1,6 +1,6 @@
 # M2b design: research, people and logistics
 
-- **Status:** design approved in conversation on 2026-11-12. This file waits for the owner's review.
+- **Status:** built on 2026-12-26. The design was approved in conversation on 2026-11-12, and the owner waived questions before the build. The [plan](../plans/2026-12-24-m2b-research-people-logistics.md) has the tasks and the [handover](../plans/2026-12-24-m2b-handover.md) the state. Section 10 lists the numbers that differ from this design.
 - **Parent:** [the game design specification](2026-10-27-planetary-mining-operations-design.md), sections 4.5–4.7 and 6.
 - **Scope (owner log, 2026-11-05):** research and patents, clinic and recreation needs, the training centre, scientist, pilot and crew skills, haulers, road editing.
 - **Platform:** desktop only, after the [D1 conversion](2026-11-12-d1-desktop-conversion-design.md). "Real day" means one real day at 1× speed: 60 game days.

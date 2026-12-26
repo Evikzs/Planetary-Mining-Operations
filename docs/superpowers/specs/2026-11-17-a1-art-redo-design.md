@@ -51,7 +51,7 @@ The game plays well and looks like a placeholder. Fable's shell shows the look t
 ### 3.3 Post-processing and quality
 
 - Fable's chain: render, bloom (UnrealBloom), output, with neutral tone mapping. The poster pass, the paper grain and the toon bands go.
-- A **Graphics** setting: High (bloom, 4× MSAA, shadows, pixel ratio up to 2) and Low (no bloom, no shadows, pixel ratio 1). Default High. A software renderer (SwiftShader) starts on Low, so CI and old machines stay usable. Dev flag `?graphics=high|low`.
+- A **Graphics** setting: High (bloom, 4× MSAA, shadows, pixel ratio up to 2) and Low (no bloom, no shadows, no MSAA, pixel ratio 1, down to a half while frames stay slow). Default High. A software renderer (SwiftShader) starts on Low, so CI and old machines stay usable. Dev flag `?graphics=high|low`.
 
 ### 3.4 Terrain
 
@@ -99,7 +99,7 @@ The game plays well and looks like a placeholder. Fable's shell shows the look t
 
 ### 3.9 As built (notes from the build)
 
-- **Low graphics** draws plain class colours on the ground, no bloom, no shadows and no blur behind the sheets: in software rendering the ground's per-pixel noise cost whole seconds a frame. With that, Low runs about as fast as the poster renderer did.
+- **Low graphics** draws plain class colours on the ground, no bloom, no shadows and no blur behind the sheets: in software rendering the ground's per-pixel noise cost whole seconds a frame. Since 2026-12-24 it also has no multisampling, its pixel ratio falls to a half while frames stay slow, and the dust of the sky draws after everything solid. In software rendering, a founded game at 1920 × 1080 takes about 90 ms a frame. The poster renderer took about 230 ms, and the art redo before these three changes about 330 ms.
 - The light, belt and plot layers rebuild only when their inputs change: the world view is resent on every structural change.
 - The clock stays in the top bar (section 3.7). Below 1680 px of bar the sun dial hides; below 1100 px the goods and rates hide. The crumbs always show: they sit above the company name and take no width of their own.
 - Ownership washes are faint (12%): at night a strong wash drowned the lamps.
