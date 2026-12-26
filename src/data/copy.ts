@@ -218,6 +218,8 @@ const RATING_ORDER = ['AAA', 'AA', 'A', 'BBB', 'BB', 'B', 'CCC', 'D'];
 
 /** One plain sentence per piece of news; `name` gives a company's name ("You" for the player). */
 export function newsText(item: NewsItem, name: (id: CompanyId) => string): string {
+  const isYou = (id: CompanyId) => name(id) === 'You';
+  const inside = (id: CompanyId) => (isYou(id) ? 'you' : name(id));
   switch (item.t) {
     case 'auctionOpened':
       if (item.nodeId) return `The patent on ${researchName(item.nodeId)} is up for auction.`;
@@ -230,17 +232,17 @@ export function newsText(item: NewsItem, name: (id: CompanyId) => string): strin
       }
       return `Section ${item.sectionId} found no buyer.`;
     case 'stakeDisclosed':
-      return `${name(item.holder)} now holds ${Math.round(item.pct * 100)}% of ${name(item.companyId)}.`;
+      return `${name(item.holder)} now ${isYou(item.holder) ? 'hold' : 'holds'} ${Math.round(item.pct * 100)}% of ${inside(item.companyId)}.`;
     case 'defaulted':
       return `${name(item.companyId)} missed a payment of ${formatMoney(item.owedCents)}.`;
     case 'defaultCured':
-      return `${name(item.companyId)} paid what it owed.`;
+      return `${name(item.companyId)} paid what ${isYou(item.companyId) ? 'you' : 'it'} owed.`;
     case 'ratingChanged': {
       const fell = RATING_ORDER.indexOf(item.to) > RATING_ORDER.indexOf(item.from);
-      return `${name(item.companyId)}'s credit rating ${fell ? 'fell' : 'rose'} from ${item.from} to ${item.to}.`;
+      return `${isYou(item.companyId) ? 'Your' : `${name(item.companyId)}'s`} credit rating ${fell ? 'fell' : 'rose'} from ${item.from} to ${item.to}.`;
     }
     case 'bankrupt':
-      return `${name(item.companyId)} went bankrupt. Its sections go to auction.`;
+      return `${name(item.companyId)} went bankrupt. ${isYou(item.companyId) ? 'Your' : 'Its'} sections go to auction.`;
     case 'rivalFounded':
       return `${name(item.companyId)} was founded.`;
     case 'dividendPaid':
@@ -248,11 +250,11 @@ export function newsText(item: NewsItem, name: (id: CompanyId) => string): strin
     case 'monthClosed':
       return `${name(item.companyId)} closed ${item.label} with a ${item.netIncomeCents < 0 ? 'loss' : 'profit'} of ${formatMoney(Math.abs(item.netIncomeCents))}.`;
     case 'debtWrittenOff':
-      return `Lenders wrote off ${formatMoney(item.cents)} that ${name(item.companyId)} owed.`;
+      return `Lenders wrote off ${formatMoney(item.cents)} that ${inside(item.companyId)} owed.`;
     case 'patentGranted':
       return `${name(item.companyId)} patented ${researchName(item.nodeId)}.`;
     case 'licenceBought':
-      return `${name(item.companyId)} bought a licence for ${researchName(item.nodeId)} from ${name(item.holder)} for ${formatMoney(item.cents)}.`;
+      return `${name(item.companyId)} bought a licence for ${researchName(item.nodeId)} from ${inside(item.holder)} for ${formatMoney(item.cents)}.`;
     case 'licenceLost':
       return `${name(item.companyId)} missed a royalty and lost the licence for ${researchName(item.nodeId)}.`;
     case 'patentExpired':

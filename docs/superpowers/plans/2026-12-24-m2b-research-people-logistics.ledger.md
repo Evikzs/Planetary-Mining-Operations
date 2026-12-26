@@ -25,3 +25,7 @@ Final: looked at the page (research, people, haulage, haul roads at three height
 Final: minor (deferred): the bot's money target (3 to 5 times) is checked on seed 42 only; seeds 7 and 1234 end at 5.30 and 5.58
 Final: minor (deferred): the Haulage block says "You have no haulers yet." and does not say that a rover garage is needed first
 Final: minor (deferred): RoadLayer.built keeps the ribbons of removed roads until the page reloads (a few kB each)
+Final: Ruling: a fault found on a picture after the fix pass is fixed all the same — the news spoke of the player in the third person ("You's credit rating rose from BB to BBB."), and a player sees that at each change of rating — cost if wrong: none.
+Final: fixed (M2a, and one line of M2b) six kinds of news speak to the player as "you" — "speaks to the player as "you"" RED→GREEN, suite 834 unit + 63 timed = 897/897
+Final: minor (deferred): the result of a closed auction says "Won by You for ..."
+Final: minor (deferred): a date in the research chart can break at its hyphens ("until 2093-", then "02-19")
