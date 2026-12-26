@@ -2,7 +2,7 @@ import type { GameState } from '../sim/state';
 import { base64ToBytes, bytesToBase64 } from './base64';
 import { openBooks } from '../sim/finance/books';
 import { freshCredit } from '../sim/finance/credit';
-import { listCompany } from '../sim/finance/shares';
+import { delist, listCompany } from '../sim/finance/shares';
 import { ensureRivals } from '../sim/rivals/founding';
 import { beltPath } from '../sim/build/belts';
 import { gridFor } from '../sim/build/sections';
@@ -107,10 +107,12 @@ export const UPGRADES: ((s: GameState) => void)[] = [
     s.withRivals ??= true;
     for (const c of s.companies) c.colour ??= c.kind === 'player' ? 'burntOrange' : 'teal';
   },
-  // M2a C6: companies founded before shares get listed now.
+  // M2a C6: companies founded before shares get listed now. A bankrupt one has left the market:
+  // until M2b this step brought it back, so saves may still hold its listing.
   (s) => {
     for (const c of s.companies) {
-      if (!s.listings.some((l) => l.companyId === c.id)) listCompany(s, c.id);
+      if (c.status === 'bankrupt') delist(s, c.id);
+      else if (!s.listings.some((l) => l.companyId === c.id)) listCompany(s, c.id);
     }
   },
   ensureRivals,
@@ -124,8 +126,10 @@ export const UPGRADES: ((s: GameState) => void)[] = [
     for (const sec of s.sections) sec.landCents ??= 0;
     s.news ??= [];
     for (const c of s.companies) {
-      const bought = s.sections.filter((x) => x.owner === c.id && x.id !== c.charterSectionId);
-      const rest = c.books.landCents - bought.reduce((n, x) => n + x.landCents, 0);
+      const owned = s.sections.filter((x) => x.owner === c.id);
+      const bought = owned.filter((x) => x.id !== c.charterSectionId);
+      // Roads give the charter section a land value too: count it, or each load books it again.
+      const rest = c.books.landCents - owned.reduce((n, x) => n + x.landCents, 0);
       if (rest <= 0 || bought.length === 0) continue;
       const each = Math.floor(rest / bought.length);
       bought.forEach((x, i) => (x.landCents += each + (i === 0 ? rest - each * bought.length : 0)));

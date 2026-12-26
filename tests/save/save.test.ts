@@ -20,6 +20,8 @@ import { hubDir, sectionState } from '../../src/sim/build/sections';
 import type { Command } from '../../src/sim/commands';
 import { PLAYER } from '../../src/sim/companies';
 import { openBooks } from '../../src/sim/finance/books';
+import { listCompany } from '../../src/sim/finance/shares';
+import { bankrupt } from '../../src/sim/rivals/solvency';
 import type { Building } from '../../src/sim/state';
 import { worldOf } from '../../src/sim/world/luna';
 import { localToDir, tangentBasis } from '../../src/shared/vec3';
@@ -104,6 +106,34 @@ describe('save files', () => {
       expect(checkInvariants(game)).toEqual([]);
     }
     expect(hashState(loaded.state)).toBe(hashState(s));
+  });
+
+  it('loads the cost of a road from home once, on the home section', () => {
+    const s = founded();
+    const next = takeSection(s);
+    sectionState(s, HOME)!.depot.sinteredConcrete = 90_000;
+    openBooks(s, PLAYER);
+    expect(applyCommand(s, { t: 'buildHaulRoad', from: HOME, to: next })).toEqual({ ok: true });
+    const spent = sectionState(s, HOME)!.landCents;
+    expect(spent).toBeGreaterThan(0);
+    const back = deserializeState(JSON.parse(JSON.stringify(serializeState(s))));
+    expect(back.sections.map((x) => x.landCents)).toEqual([spent, 0]);
+    expect(hashState(back)).toBe(hashState(s));
+  });
+
+  it('keeps a bankrupt rival off the share market', () => {
+    const s = createGame(42);
+    applyCommand(s, { t: 'foundCompany', name: 'Selene Rock Co', companionId: 'veteran' });
+    bankrupt(s, 1, []);
+    const reload = () => deserializeState(JSON.parse(JSON.stringify(serializeState(s))));
+    expect(hashState(reload())).toBe(hashState(s));
+    // Earlier builds listed it again on every load, and the player could buy its shares.
+    listCompany(s, 1);
+    s.holdings.push({ holder: PLAYER, companyId: 1, shares: 100, costCents: 0 });
+    const healed = reload();
+    expect(healed.listings.map((l) => l.companyId)).not.toContain(1);
+    expect(healed.holdings).toEqual([]);
+    expect(checkInvariants(healed)).toEqual([]);
   });
 
   it('round-trips through a save file', () => {

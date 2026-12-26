@@ -136,6 +136,16 @@ describe('shares', () => {
     expect(applyCommand(s, { t: 'issueShares', qty: 1 })).toEqual({ ok: true });
   });
 
+  it('a cancelled issue gives the room of its month back', () => {
+    const s = founded();
+    applyCommand(s, { t: 'issueShares', qty: 20_000 });
+    expect(applyCommand(s, { t: 'cancelShareOrder', orderId: s.shareOrders[0]!.id })).toEqual({
+      ok: true,
+    });
+    expect(listingOf(s, PLAYER)!.issuedThisMonth).toBe(0);
+    expect(applyCommand(s, { t: 'issueShares', qty: 20_000 })).toEqual({ ok: true });
+  });
+
   it('dividends at the close pay holders pro rata and reduce retained earnings', () => {
     const s = withRival();
     // Company 1 holds 10% of the player.
