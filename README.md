@@ -98,5 +98,7 @@ Development builds read these URL flags: `?seed=42`, `?timescale=60` (1 to 600),
 - [D1 design: the desktop conversion](docs/superpowers/specs/2026-11-12-d1-desktop-conversion-design.md), its [plan](docs/superpowers/plans/2026-11-12-d1-desktop-conversion.md) and [handover](docs/superpowers/plans/2026-11-12-d1-handover.md)
 - [A1 design: the art redo](docs/superpowers/specs/2026-11-17-a1-art-redo-design.md)
 - [M2b design: research, people and logistics](docs/superpowers/specs/2026-11-12-m2b-research-people-logistics-design.md)
+- [T1 design: terraforming](docs/superpowers/specs/2026-12-26-t1-terraforming-design.md) (requested, not built)
+- [A2 brief: the city overhaul](docs/superpowers/specs/2026-12-26-a2-city-overhaul-brief.md) (requested, not designed)
 - [M0–M1 implementation plan](docs/superpowers/plans/2026-10-27-m0-m1-foundations-moon-slice.md)
 - [M2a implementation plan](docs/superpowers/plans/2026-11-05-m2a-economy-core.md), with its [handover](docs/superpowers/plans/2026-11-05-m2a-handover.md) and [ledger](docs/superpowers/plans/2026-11-05-m2a-economy-core.ledger.md)

@@ -67,6 +67,8 @@ This is a personal project. The owner plays it with friends. The end goal is a r
 | M2b design (2026-11-12) | Research and patents get the most depth. Patents: licence or wait, at a formula price the holder cannot refuse. 50 nodes, then repeatable efficiency research. Haulers: rovers on haul roads and drones on arcs. Pilots drive haulers; crew has no jobs until M4. Roads and belts can be edited. Rivals research, license and haul too. Details: [M2b design](2026-11-12-m2b-research-people-logistics-design.md). |
 | Desktop (2026-11-12) | The mobile version is dropped. A desktop game in Electron, with the web build kept as a playtest link. Mouse and keyboard, minimum window 1280×720, UI scale. Hybrid time: pause and speeds 1×–8×, offline catch-up as a setting. All graphics are placeholder until a later redo. Steam is the end goal. Details: [D1 design](2026-11-12-d1-desktop-conversion-design.md). |
 | Art (2026-11-17) | The art redo comes now, in Fable's design language (the reference is on the branch `design/fable-shell`). The sun follows the game clock; the camera reaches street level; a first view of Sol sits above orbit. Details: [A1 design](2026-11-17-a1-art-redo-design.md). |
+| Terraforming (2026-12-26) | Wanted: a cute and satisfying way to shape the ground. A dig gives regolith and new building space for city infrastructure. How it works is a proposal that waits for the owner's review. Details: [T1 design](2026-12-26-t1-terraforming-design.md). |
+| Cities (2026-12-26) | The cities need an overhaul to look better. Not designed yet. Details: [A2 brief](2026-12-26-a2-city-overhaul-brief.md). |
 
 ---
 
@@ -140,6 +142,7 @@ Each drive needs a compound found only in the space the previous drive opened. E
   - **Deposit plots** sit on resource deposits. Only extraction buildings go there.
   - **Build plots** take every other building.
 - You build by clicking a plot. Free placement on the sphere is not used. This keeps building precise and quick.
+- **Planned (T1):** the player can add a few **city plots** with a ring trench. See the [T1 design](2026-12-26-t1-terraforming-design.md).
 - Roads and conveyor belts connect plots. They are routed automatically (section 9.3). The player can add, remove and re-route them.
 
 ### 4.5 Buildings
@@ -717,6 +720,8 @@ Each milestone gets its own implementation plan.
 | M5 | Outer Sol | Belt, Jovian moons, Titan and Enceladus, Mercury and Venus. All 105 goods. Futures, short selling, bonds, insurance, transfer pricing. All 19 contract types. Achievements. |
 | M6 | Beyond Sol | Regional and Galactic maps, procedural star systems, information lag, FTL tiers, more rivals. |
 | A1 | The art redo | Fable's design language over the whole game: tokens and fonts, the HUD, light and sky, the colony kit, night lights, the depth gauge, street level and a first view of Sol. Pulled forward from M7 on 2026-11-17. |
+| T1 | Terraforming | Dig, ring and fill-in tools on the map. Regolith from digs. City plots inside rings. Proposed for after M2; the owner reviews the [design](2026-12-26-t1-terraforming-design.md) first. |
+| A2 | The city overhaul | Cities that look like towns. Needs a design with the owner first: see the [brief](2026-12-26-a2-city-overhaul-brief.md). |
 | M7 | Meta and polish | Founder Legacy perks, full arcs for all 4 companions, full audio, share card, accessibility pass. |
 | S1 | Steam release | Windows, macOS and Linux builds, Steamworks (achievements, cloud saves), signing, store page. Gamepad and Steam Deck controls if wanted. |
 
