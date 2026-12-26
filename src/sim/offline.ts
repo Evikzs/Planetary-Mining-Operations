@@ -1,5 +1,6 @@
 import { OFFLINE } from '../data/balance';
 import type { GoodId } from '../data/goods';
+import type { ResearchId } from '../data/research';
 import { step } from './engine';
 import { forPlayer, type SimEvent } from './events';
 import { balance } from './ledger';
@@ -23,7 +24,9 @@ export interface AwaySummary {
   departures: number;
   alerts: SimEvent[];
   netIncomeCents: number;
+  /** Lots of every kind; those that are land, `sectionsWon`. The others are patents. */
   auctionsWon: number;
+  sectionsWon: number;
   /** Lots the player bid on that a rival won. */
   auctionsLost: number;
   ratingFrom: Rating;
@@ -33,6 +36,14 @@ export interface AwaySummary {
   news: NewsItem[];
   /** Sections the player held at the start and not at the end: seized for debt. */
   sectionsLost: number;
+  /** Nodes the labs finished, in order. */
+  nodesDone: ResearchId[];
+  /** Courses finished. */
+  trained: number;
+  /** Goods the haulers delivered on their routes. */
+  hauledKg: number;
+  /** Licences that ended because their royalty could not be paid. */
+  licencesLost: number;
 }
 
 const ALERT_TYPES = new Set<SimEvent['t']>([
@@ -160,6 +171,7 @@ export function runCatchUp(
     alerts: awayAlerts(events),
     netIncomeCents: period().net + closed.net - start.net,
     auctionsWon: count('auctionWon'),
+    sectionsWon: events.filter((e) => e.t === 'auctionWon' && e.sectionId !== null).length,
     auctionsLost,
     ratingFrom,
     ratingTo: company?.credit.rating ?? ratingFrom,
@@ -168,5 +180,9 @@ export function runCatchUp(
     sectionsLost: held.filter(
       (id) => !state.sections.some((s) => s.id === id && s.owner === PLAYER),
     ).length,
+    nodesDone: events.flatMap((e) => (e.t === 'nodeDone' ? [e.nodeId] : [])),
+    trained: count('trained'),
+    hauledKg: events.reduce((kg, e) => kg + (e.t === 'haulDelivered' ? e.kg : 0), 0),
+    licencesLost: count('licenceLost'),
   };
 }

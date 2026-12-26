@@ -16,12 +16,17 @@ const quiet: AwaySummary = {
   alerts: [],
   netIncomeCents: 0,
   auctionsWon: 0,
+  sectionsWon: 0,
   auctionsLost: 0,
   ratingFrom: 'BBB',
   ratingTo: 'BBB',
   interestPaidCents: 0,
   news: [],
   sectionsLost: 0,
+  nodesDone: [],
+  trained: 0,
+  hauledKg: 0,
+  licencesLost: 0,
 };
 
 describe('away headline', () => {
@@ -35,13 +40,24 @@ describe('away headline', () => {
   });
 
   it('names an auction win after bad news and before output', () => {
-    const won = { ...quiet, auctionsWon: 1, producedKg: { steel: 9_000 } };
+    const won = { ...quiet, auctionsWon: 1, sectionsWon: 1, producedKg: { steel: 9_000 } };
     expect(awayHeadline(won, 100_000)).toBe('Section won at auction\u00a0— cash holds');
-    expect(awayHeadline({ ...won, auctionsWon: 2 }, 100_000)).toBe(
+    expect(awayHeadline({ ...won, auctionsWon: 2, sectionsWon: 2 }, 100_000)).toBe(
       'Sections won at auction\u00a0— cash holds',
     );
     expect(awayHeadline({ ...won, contractsFailed: 1 }, 100_000)).toBe(
       'Contract lost\u00a0— cash holds',
+    );
+  });
+
+  it('calls a patent won at auction a patent, after land', () => {
+    const patent = { ...quiet, auctionsWon: 1 };
+    expect(awayHeadline(patent, 100_000)).toBe('Patent won at auction\u00a0— cash holds');
+    expect(awayHeadline({ ...patent, auctionsWon: 2 }, 100_000)).toBe(
+      'Patents won at auction\u00a0— cash holds',
+    );
+    expect(awayHeadline({ ...patent, auctionsWon: 2, sectionsWon: 1 }, 100_000)).toBe(
+      'Section won at auction\u00a0— cash holds',
     );
   });
 

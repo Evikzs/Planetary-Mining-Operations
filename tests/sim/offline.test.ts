@@ -4,20 +4,26 @@ import { AUCTION } from '../../src/data/auctions';
 import { lotSection, openLot } from '../../src/sim/auctions';
 import { OFFLINE } from '../../src/data/balance';
 import type { Skill } from '../../src/data/buildings';
+import type { NodeId } from '../../src/data/research';
+import type { Command } from '../../src/sim/commands';
 import { applyCommand, createGame, step } from '../../src/sim/engine';
-import { PLAYER } from '../../src/sim/companies';
+import { cashAccount, PLAYER } from '../../src/sim/companies';
 import { incomeStatement } from '../../src/sim/finance/statements';
 import { cashOut, openBooks, recognize } from '../../src/sim/finance/books';
-import { addBuilding, ownSection } from '../../src/sim/build/sections';
+import { addBuilding, ownSection, sectionState } from '../../src/sim/build/sections';
 import { balance as ledgerBalance } from '../../src/sim/ledger';
 import { hashState } from '../../src/sim/hash';
+import { checkInvariants } from '../../src/sim/invariants';
 import { awayAlerts, runCatchUp } from '../../src/sim/offline';
 import { seatCurrentShift } from '../../src/sim/people/commute';
 import { autoAssign, slotsPerShift } from '../../src/sim/people/jobs';
 import { addWorker, SKILL_CODE } from '../../src/sim/people/store';
+import { licenceTerms } from '../../src/sim/research/patents';
+import { finishNode } from '../../src/sim/research/research';
 import type { GameState } from '../../src/sim/state';
 import { worldOf } from '../../src/sim/world/luna';
 import { addTestCompany } from '../helpers/companies';
+import { beyond, haulRoad, place, run, staff, takeSection } from '../helpers/game';
 
 const world = worldOf({ seed: 42 });
 const home = world.foundingSectionId;
@@ -90,6 +96,45 @@ function acrossTheClose() {
   const summary = runCatchUp(s, 8 * 3_600_000, 1);
   return { s, won, lost, rival, before, summary };
 }
+/**
+ * Seed 42, 2091-03-31 23:00, an hour before royalties fall due. The player's lab works down a
+ * queue, two miners sit in a course, a rover takes ore next door, and company 1 licenses it X4
+ * and P5. No lender helps, and the cash covers X4's royalty but not P5's as well.
+ */
+function atWork(): GameState {
+  const s = createGame(42, { rivals: false });
+  s.tick = 44_220;
+  applyCommand(s, { t: 'foundCompany', name: 'Selene Rock Co', companionId: 'veteran' });
+  const next = takeSection(s);
+  addTestCompany(s, 1, beyond(s, next));
+  for (const id of ['X1', 'P2', 'X4', 'P5'] as const) finishNode(s, 1, id, []);
+  haulRoad(s, home, next);
+  const works = (['mine', 'trainingCentre', 'solarArray', 'solarArray'] as const).map((type) =>
+    place(s, type),
+  );
+  const lab = place(s, 'researchLab', { level: 6 });
+  const garage = s.buildings.find((b) => b.type === 'roverGarage')!;
+  const { depot } = sectionState(s, home)!;
+  Object.assign(depot, { oxygen: 30_000, potableWater: 30_000, hydroponicProduce: 30_000 });
+  openBooks(s, PLAYER);
+  const send = (cmd: Command) => expect(applyCommand(s, cmd)).toEqual({ ok: true });
+  send({ t: 'buyHauler', garageId: garage.id, kind: 'rover' });
+  for (const b of [...works, lab, garage]) staff(s, b);
+  const rule = { kind: 'above', kg: 0 } as const;
+  send({ t: 'setRoute', routeId: null, goodId: 'ilmenite', from: home, to: next, rule });
+  send({ t: 'assignHauler', haulerId: s.haulers[0]!.id, routeId: s.haulRoutes[0]!.id });
+  for (const nodeId of ['X4', 'P5'] as const) send({ t: 'buyLicence', nodeId });
+  // P7 stands on P5's licence.
+  for (const nodeId of ['X1', 'P7', 'S1', 'F1'] as const) send({ t: 'queueResearch', nodeId });
+  send({ t: 'retrain', from: 'miner', to: 'crew', count: 2 });
+  run(s, 1, 'coarse');
+  Object.assign(s.companies[PLAYER]!.credit, { rating: 'D', dRatingCloses: 2 });
+  const spare = ledgerBalance(s.ledger, cashAccount(PLAYER)) - 300_000;
+  expect(cashOut(s, PLAYER, spare, { to: 'expense', line: 'other' }, 'operating')).toBe(true);
+  expect(s.training.map((c) => c.centreId)).toEqual([works[1]!.id, works[1]!.id]);
+  return s;
+}
+
 let across: ReturnType<typeof acrossTheClose> | undefined;
 const scenario = () => (across ??= acrossTheClose());
 
@@ -155,7 +200,7 @@ describe('offline catch-up', () => {
     const { s, won, summary } = scenario();
     expect(summary.gameHours).toBe(480);
     expect(won).toMatchObject({ status: 'won', winner: PLAYER });
-    expect(summary.auctionsWon).toBe(1);
+    expect(summary).toMatchObject({ auctionsWon: 1, sectionsWon: 1 });
     expect(s.companies[PLAYER]!.books.closed.map((m) => m.label)).toEqual(['2091-03']);
     // LM 100,000 at 3.2% a month (BBB), 480 of a month's 720 hours.
     expect(Math.abs(summary.interestPaidCents - (10_000_000 * 0.032 * 480) / 720)).toBeLessThan(1);
@@ -179,11 +224,80 @@ describe('offline catch-up', () => {
 
   it('an 8-hour catch-up on the rival bench (six companies, 10,000 workers) takes < 10 s', () => {
     const s = makeRivalBenchState(1);
+    const problems: string[] = [];
     const t0 = performance.now();
-    const summary = runCatchUp(s, OFFLINE.capMs, 1);
-    expect(summary.gameHours).toBe(480);
+    // Each game day the whole bench must still add up: 75 haulers, 288 courses and all books.
+    const summary = runCatchUp(s, OFFLINE.capMs, 1, () => problems.push(...checkInvariants(s)));
     expect(performance.now() - t0).toBeLessThan(10_000);
+    expect(problems).toEqual([]);
+    expect(summary.gameHours).toBe(480);
+    expect(Math.min(summary.nodesDone.length, summary.trained, summary.hauledKg)).toBeGreaterThan(
+      0,
+    );
   }, 60_000);
+
+  it('eight hours away with labs, licences, courses and haulers keep every invariant', () => {
+    const s = atWork();
+    const [player, holder] = s.companies;
+    const upfront = (['X4', 'P5'] as const).reduce((n, id) => n + licenceTerms(id).upfrontCents, 0);
+    const done: NodeId[] = [];
+    for (let hour = 1; hour <= 480; hour++) {
+      for (const e of step(s, { mode: 'coarse', offlineEfficiency: OFFLINE.efficiency })) {
+        if (e.t === 'nodeDone' && e.companyId === PLAYER) done.push(e.nodeId as NodeId);
+      }
+      expect(checkInvariants(s), `hour ${hour}`).toEqual([]);
+      if (hour > 1) continue;
+      // Midnight: the cash pays X4's royalty. P5 ends without a debt, and P7 leaves the queue.
+      expect(s.licences.map((l) => l.nodeId)).toEqual(['X4']);
+      expect(holder!.books.closed[0]!.income.revenue.other).toBe(
+        upfront + licenceTerms('X4').royaltyCents,
+      );
+      expect(ledgerBalance(s.ledger, cashAccount(PLAYER))).toBeLessThan(
+        licenceTerms('P5').royaltyCents,
+      );
+      expect(player!.credit).toMatchObject({ overdueCents: 0, default: null, creditDrawnCents: 0 });
+      expect([player!.research.active, ...player!.research.queue]).toEqual(['X1', 'S1', 'F1']);
+    }
+    expect(done).toEqual(['X1', 'S1', 'F1']);
+    expect(s.training).toEqual([]);
+    expect(s.haulRoutes[0]!.movedKg).toBeGreaterThan(100_000);
+    // The game's own catch-up is these same hours.
+    const away = atWork();
+    runCatchUp(away, OFFLINE.capMs, 1);
+    expect(hashState(away)).toBe(hashState(s));
+  }, 60_000);
+
+  it('the away summary counts nodes, courses, goods hauled and licences lost', () => {
+    const s = atWork();
+    const summary = runCatchUp(s, OFFLINE.capMs, 1);
+    expect(summary).toMatchObject({
+      nodesDone: ['X1', 'S1', 'F1'],
+      trained: 2,
+      hauledKg: s.haulRoutes[0]!.movedKg,
+      licencesLost: 1,
+    });
+    expect(summary.alerts).toContainEqual({ t: 'licenceLost', companyId: PLAYER, nodeId: 'P5' });
+  }, 60_000);
+
+  it('the away summary tells a patent won at auction from a section', () => {
+    const s = createGame(42, { rivals: false });
+    applyCommand(s, { t: 'foundCompany', name: 'Selene Rock Co', companionId: 'veteran' });
+    s.patents.push({
+      nodeId: 'X4',
+      holder: null,
+      grantedTick: 0,
+      expiresTick: 720 * 1440,
+      expired: false,
+    });
+    openLot(s, { kind: 'patent', nodeId: 'X4', fromCompanyId: 1 }, null, 4_200_000, []);
+    const { id } = s.auctions[0]!;
+    expect(applyCommand(s, { t: 'setProxy', auctionId: id, ceilingCents: 5_000_000 })).toEqual({
+      ok: true,
+    });
+    const summary = runCatchUp(s, 5 * HOUR_MS, 1);
+    expect(s.patents[0]!.holder).toBe(PLAYER);
+    expect(summary).toMatchObject({ auctionsWon: 1, sectionsWon: 0 });
+  });
 
   it('the away summary names land lost to a seizure and the debt written off', () => {
     const s = createGame(42, { rivals: false });

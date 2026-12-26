@@ -16,3 +16,23 @@ test('two hours away brings up the away page until Back to work', async ({ page 
   await away.getByRole('button', { name: 'Back to work' }).click();
   await expect(away).toBeHidden();
 });
+
+test('the away page reports what the labs, the training centre and the haulers did', async ({
+  page,
+}) => {
+  test.slow();
+  await gotoGame(page, { scene: 'rivalBench', timescale: '1' });
+  await expect.poll(() => page.evaluate(() => window.__pmo.ui() !== null)).toBe(true);
+  await page.evaluate(() => window.__pmo.advanceRealMs(28_800_000));
+  const away = page.getByRole('dialog', { name: 'While you were away' });
+  await expect(away).toBeVisible({ timeout: 60_000 });
+  const fact = (label: string) =>
+    away.locator('.away-stats > div', { hasText: label }).locator('dd');
+  await expect(fact('Research done')).toContainText('Thermal ice coring');
+  await expect(fact('Courses done')).toHaveText('24');
+  await expect(fact('Hauled')).toHaveText(/^[\d,.]+ t$/);
+  await expect(away).not.toContainText('Licences lost');
+  // A long report opens at its headline, with the button ready for Enter below the fold.
+  await expect(away.getByRole('heading', { level: 2 })).toBeInViewport();
+  await expect(away.getByRole('button', { name: 'Back to work' })).toBeFocused();
+});

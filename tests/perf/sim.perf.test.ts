@@ -22,8 +22,12 @@ describe('simulation performance', () => {
     expect(medianTickMs(makeBenchState(42))).toBeLessThan(4);
   }, 60_000);
 
+  // Six companies with labs, care, a full training centre and haulers on the road.
   it('the rival bench (six companies, 10,000 workers): median fine tick over 100 ticks < 4 ms', () => {
-    expect(medianTickMs(makeRivalBenchState(1))).toBeLessThan(4);
+    const s = makeRivalBenchState(1);
+    expect(medianTickMs(s)).toBeLessThan(4);
+    expect(s.haulers.filter((h) => h.run).length).toBeGreaterThan(s.haulers.length / 2);
+    expect(s.training.filter((c) => c.centreId !== null).length).toBeGreaterThan(100);
   }, 60_000);
 
   it('the rival bench: the slowest tick over one game day < 100 ms', () => {

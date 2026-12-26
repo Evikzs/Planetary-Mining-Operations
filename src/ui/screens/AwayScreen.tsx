@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'preact/hooks';
 import { away, ui, world } from '../../client/store';
 import { alertText, newsText } from '../../data/copy';
 import { GOODS, type GoodId } from '../../data/goods';
+import { researchName } from '../../data/research';
 import { formatGameDuration, formatMass, formatMoney } from '../format';
 import { namesIn } from '../shell/Alerts';
 import { nameOf } from '../tabs/FinanceTab';
@@ -23,7 +24,7 @@ export function AwayScreen() {
   const s = away.value;
   const snap = ui.value;
   const back = useRef<HTMLButtonElement>(null);
-  useEffect(() => back.current?.focus(), [s]);
+  useEffect(() => back.current?.focus({ preventScroll: true }), [s]);
   if (!s || !snap) return null;
   const names = namesIn(world.value);
   const cash = s.cashDeltaCents;
@@ -82,6 +83,30 @@ export function AwayScreen() {
                 {s.contractsCompleted} done, {s.contractsFailed} failed
               </dd>
             </div>
+            {s.hauledKg > 0 && (
+              <div>
+                <dt>Hauled</dt>
+                <dd class="num">{formatMass(s.hauledKg)}</dd>
+              </div>
+            )}
+            {s.trained > 0 && (
+              <div>
+                <dt>Courses done</dt>
+                <dd class="num">{s.trained}</dd>
+              </div>
+            )}
+            {s.licencesLost > 0 && (
+              <div>
+                <dt>Licences lost</dt>
+                <dd class="num">{s.licencesLost}</dd>
+              </div>
+            )}
+            {s.nodesDone.length > 0 && (
+              <div class="wide">
+                <dt>Research done</dt>
+                <dd>{s.nodesDone.map(researchName).join(', ')}</dd>
+              </div>
+            )}
             <div class="wide">
               <dt>Made</dt>
               <dd>{topGoods(s.producedKg)}</dd>

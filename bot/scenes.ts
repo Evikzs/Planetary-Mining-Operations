@@ -1,8 +1,10 @@
 import { BUILDINGS, type BuildingTypeId, type RecipeId, type Skill } from '../src/data/buildings';
+import type { NodeId } from '../src/data/research';
 import { createBelt } from '../src/sim/build/belts';
 import { plotOccupied } from '../src/sim/build/construction';
 import { addBuilding, gridFor, ownSection, sectionState } from '../src/sim/build/sections';
 import { minuteOfDay } from '../src/sim/clock';
+import type { Command } from '../src/sim/commands';
 import { generateOffer } from '../src/sim/contracts/generate';
 import { applyCommand, createGame, step } from '../src/sim/engine';
 import { seatCurrentShift } from '../src/sim/people/commute';
@@ -10,9 +12,11 @@ import { housingCapacity, residentsByHome } from '../src/sim/people/housing';
 import { autoAssign, slotsPerShift } from '../src/sim/people/jobs';
 import { arrivalSkill } from '../src/sim/people/migration';
 import { addWorker, SKILL_CODE } from '../src/sim/people/store';
+import { isUnlocked } from '../src/sim/research/modifiers';
+import { finishNode } from '../src/sim/research/research';
 import { createRng, deriveSeed, type Rng } from '../src/sim/rng';
 import { newId, type GameState } from '../src/sim/state';
-import { PLAYER } from '../src/sim/companies';
+import { ownersByBuilding, PLAYER, type CompanyId } from '../src/sim/companies';
 import { openBooks } from '../src/sim/finance/books';
 import { worldOf } from '../src/sim/world/luna';
 import { connectToNetwork } from '../src/sim/world/roads';
@@ -210,10 +214,100 @@ export function makeBenchState(seed: number): GameState {
 }
 
 const RIVAL_BENCH_SECTIONS = 5;
+/** The labs and the training centre of a rival-bench company, one in each of its sections. */
+const BENCH_LABS: BuildingTypeId[] = [
+  'researchLab',
+  'patentLab',
+  'trainingCentre',
+  'researchLab',
+  'patentLab',
+];
+/** What every company of the rival bench knows, and what its labs work on. */
+const BENCH_DONE: NodeId[] = [
+  'X1',
+  'X2',
+  'P1',
+  'P2',
+  'L1',
+  'L2',
+  'L3',
+  'S1',
+  'S2',
+  'F1',
+  'F2',
+  'E1',
+];
+const BENCH_QUEUE: NodeId[] = ['X3', 'X7', 'X9', 'P3', 'S3', 'S6'];
+/** One patent for each company, which licenses the next two of the list as well. */
+const BENCH_PATENTS: NodeId[] = ['L5', 'X4', 'P4', 'P5', 'L6', 'S4'];
+/** Enough courses to fill a level 10 training centre twice. */
+const BENCH_COURSES = 48;
+/** Ore in each depot for the haulers, which take it there and back for ever. */
+const BENCH_HAUL_KG = 300_000;
+
+/** A command that must work: a bench that lacks a part in silence measures nothing. */
+function must(s: GameState, cmd: Command, co: CompanyId): void {
+  const result = applyCommand(s, cmd, co);
+  if (!result.ok) throw new Error(`bench ${cmd.t}: ${result.error}`);
+}
+
+/** Every company with a patent, two licences and its labs at work. */
+function researchBench(s: GameState): void {
+  s.companies.forEach((c, k) => {
+    for (const id of [...BENCH_DONE, BENCH_PATENTS[k]!]) finishNode(s, c.id, id, []);
+  });
+  s.companies.forEach((c, k) => {
+    for (const next of [1, 2]) {
+      const nodeId = BENCH_PATENTS[(k + next) % BENCH_PATENTS.length]!;
+      must(s, { t: 'buyLicence', nodeId }, c.id);
+    }
+    for (const nodeId of BENCH_QUEUE) must(s, { t: 'queueResearch', nodeId }, c.id);
+  });
+}
+
+/**
+ * Haul roads between all neighbouring sections of a company, and in each garage two rovers, and a
+ * drone where the company may buy one, that take ore next door.
+ */
+function haulBench(s: GameState): void {
+  const { sections } = worldOf(s);
+  const owner = new Map(s.sections.map((x) => [x.id, x.owner]));
+  for (const { id: from, owner: co, depot } of s.sections) {
+    const near = sections[from]!.neighbors.filter((n) => owner.get(n) === co);
+    for (const to of near) {
+      if (from < to) s.haulRoads.push({ id: newId(s), a: from, b: to, progress: 1, workHours: 0 });
+    }
+    const garage = s.buildings.find((b) => b.sectionId === from && b.type === 'roverGarage')!;
+    if (near.length === 0) continue;
+    depot.regolith = BENCH_HAUL_KG;
+    const rule = { kind: 'above', kg: 0 } as const;
+    must(s, { t: 'setRoute', routeId: null, goodId: 'regolith', from, to: near[0]!, rule }, co);
+    const routeId = s.haulRoutes.at(-1)!.id;
+    for (const kind of ['rover', 'rover', 'drone'] as const) {
+      if (kind === 'drone' && !isUnlocked(s, co, 'haulerDrone')) continue;
+      s.haulers.push({ id: newId(s), kind, garageId: garage.id, routeId, at: from, run: null });
+    }
+  }
+}
+
+/** The first workers of each company on a course for one more level, or in line for one. */
+function trainBench(s: GameState): void {
+  const p = s.people;
+  const owners = ownersByBuilding(s);
+  for (const { id } of s.companies) {
+    const workerIds: number[] = [];
+    for (let i = 0; i < p.count && workerIds.length < BENCH_COURSES; i++) {
+      if (owners.get(p.home[i]!) === id) workerIds.push(p.id[i]!);
+    }
+    must(s, { t: 'train', workerIds, to: 'level' }, id);
+  }
+}
 
 /**
  * The late-game load beside rivals: the player and five rivals with five sections each, every
  * plot built on at level 10, and exactly 10,000 workers spread evenly, all housed and at work.
+ * Every section has care and haulers under way; every company has labs, a patent, licences and
+ * a full training centre.
  */
 export function makeRivalBenchState(seed: number): GameState {
   const s = createGame(seed);
@@ -232,11 +326,19 @@ export function makeRivalBenchState(seed: number): GameState {
     }
   }
   const order = s.sections.map((x) => x.id);
-  for (const sid of order) {
-    const garage = s.buildings.some((b) => b.sectionId === sid && b.type === 'roverGarage');
-    buildOut(s, sid, [...(garage ? [] : ['roverGarage' as const]), 'habitatDome']);
+  for (const c of s.companies) {
+    s.sections
+      .filter((x) => x.owner === c.id)
+      .forEach(({ id }, k) => {
+        const garage = s.buildings.some((b) => b.sectionId === id && b.type === 'roverGarage');
+        const first: BuildingTypeId[] = garage ? [] : ['roverGarage'];
+        buildOut(s, id, [...first, 'habitatDome', 'clinic', 'recreationCentre', BENCH_LABS[k]!]);
+      });
   }
   levelUp(s);
+  researchBench(s);
+  // Before the homes fill: each hauler asks for pilots.
+  haulBench(s);
   const rng = createRng(deriveSeed(seed, 'rivalBench'));
   let left = BENCH_WORKERS - s.people.count;
   order.forEach((sid, k) => {
@@ -244,6 +346,7 @@ export function makeRivalBenchState(seed: number): GameState {
   });
   if (left > 0) throw new Error(`rival bench housing is ${left} short`);
   employAll(s);
+  trainBench(s);
   openAllBooks(s);
   return s;
 }

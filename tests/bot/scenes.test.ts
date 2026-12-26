@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { makeBenchState, makeDemoState, makeRivalBenchState } from '../../bot/scenes';
-import { BUILDINGS } from '../../src/data/buildings';
+import { BUILDINGS, type BuildingTypeId } from '../../src/data/buildings';
 import { tripDuration } from '../../src/shared/trips';
 import { formatGameDate } from '../../src/sim/clock';
 import { checkInvariants } from '../../src/sim/invariants';
+import { run } from '../helpers/game';
 
 describe('scenes', () => {
   it('bench has exactly 10,000 workers and ≥ 150 buildings; demo has trips in flight', () => {
@@ -60,6 +61,41 @@ describe('scenes', () => {
       expect(s.sections.filter((x) => x.owner === c.id)).toHaveLength(5);
       expect(workers.get(c.id)).toBeGreaterThan(1000);
     }
+    expect(checkInvariants(s)).toEqual([]);
+  }, 30_000);
+
+  it('in the rival bench every company researches, cares, trains and hauls', () => {
+    const s = makeRivalBenchState(1);
+    const has = (sectionId: number, type: BuildingTypeId) =>
+      s.buildings.some((b) => b.sectionId === sectionId && b.type === type);
+    const landOf = (co: number) => s.sections.filter((x) => x.owner === co).map((x) => x.id);
+    for (const { id } of s.sections) {
+      expect([has(id, 'clinic'), has(id, 'recreationCentre')], `care in ${id}`).toEqual([
+        true,
+        true,
+      ]);
+    }
+    for (const c of s.companies) {
+      const land = landOf(c.id);
+      for (const type of ['researchLab', 'patentLab', 'trainingCentre'] as const) {
+        expect(
+          land.some((id) => has(id, type)),
+          `${type} of ${c.id}`,
+        ).toBe(true);
+      }
+      expect(s.patents.filter((p) => p.holder === c.id)).toHaveLength(1);
+      expect(s.licences.filter((l) => l.companyId === c.id)).toHaveLength(2);
+      expect(s.haulRoads.some((r) => land.includes(r.a) && land.includes(r.b))).toBe(true);
+    }
+    expect(s.haulers.some((h) => h.kind === 'drone')).toBe(true);
+
+    // An hour in, the labs have points, the courses run and most haulers are on their way.
+    run(s, 60);
+    for (const c of s.companies) {
+      expect(Object.values(c.research.progress).some((rp) => rp > 0)).toBe(true);
+      expect(s.training.some((t) => t.companyId === c.id && t.centreId !== null)).toBe(true);
+    }
+    expect(s.haulers.filter((h) => h.run).length).toBeGreaterThan(s.haulers.length / 2);
     expect(checkInvariants(s)).toEqual([]);
   }, 30_000);
 });
