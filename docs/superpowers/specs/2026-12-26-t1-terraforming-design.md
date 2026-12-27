@@ -105,8 +105,8 @@ One ring gives about 60 t of regolith. With 15 t of steel that makes about 36 t 
 - **City plot ids.** The id of a world plot is its index in `world.plots`. A city plot needs an id that no world plot has and that no later dig gets again. `PlotLayer.setWorld` must notice a new id: today it compares the number of plots and the taken ones.
 - **Terrain copies.** The simulation, the renderer and each chunk worker build their own terrain from the seed. The picture needs the seed terrain plus the digs. The simulation keeps the seed terrain: roads cross a trench on a bridge.
 - **Road grid cache.** `gridCache` knows a grid by world and section. It must also notice a new city plot.
-- **Ground chunks.** Built chunks stay in a cache. A dig must rebuild the chunks that it touches, and keep the old ones on screen until the new ones are ready.
-- **Ground detail.** Below the camera a ground cell is 0.08 units at altitude 9 and 0.15 units at altitudes 15 to 20. So a trench is 5 cells wide, then under 3. Chunks with a dig need finer cells there, or the edge steps.
+- **Ground chunks.** They stay as they are: no chunk is built again for a dig. The trench is a mesh of its own, in a hole that the stencil buffer cuts into the drawn ground. A test in a throwaway copy on 2026-12-27 showed a clean hole at altitudes 1.5 to 57, in both graphics qualities.
+- **Ground detail.** A ground cell is 0.08 units at altitude 9 and 0.15 units at altitudes 15 to 20. So a trench would be 5 cells wide, then under 3, and its edge would step. Its own mesh has cells of 0.05 units or less across the walls at every altitude.
 - **Saves:** `SAVE_VERSION` goes from 4 to 5. The migration adds an empty list of digs.
 - **Determinism and books:** no random numbers. `checkInvariants` stays empty after every step, half-done digs included.
 - **Commands are a trust boundary.** The simulation checks the number of points, their values and the section. It does not trust the preview.
