@@ -1,4 +1,4 @@
-import type { RawGoodId } from '../sim/world/types';
+import type { PlotKind, RawGoodId } from '../sim/world/types';
 import type { GoodId } from './goods';
 
 export type Skill = 'miner' | 'technician' | 'engineer' | 'scientist' | 'pilot' | 'crew';
@@ -71,6 +71,8 @@ export interface BuildingDef {
   name: string;
   /** Hub and public-plot buildings are placed by the game, not built by the player. */
   plot: 'hub' | 'deposit' | 'build' | 'public';
+  /** Homes, care, training, storage, garages and solar arrays: a city plot takes them too. */
+  city: boolean;
   depositGoods: RawGoodId[];
   extractTph: number;
   /** Extraction multiplier per deposit good (default 1). */
@@ -171,6 +173,7 @@ const def = (
   buses: 0,
   buildHours: 0,
   belt: false,
+  city: false,
   ...d,
 });
 
@@ -329,6 +332,7 @@ export const BUILDINGS: Record<BuildingTypeId, BuildingDef> = {
     id: 'solarArray',
     name: 'Solar array',
     plot: 'build',
+    city: true,
     jobs: { technician: 1 },
     powerKw: 400,
     cost: cost(3000, { solarPanels: 2 }),
@@ -338,6 +342,7 @@ export const BUILDINGS: Record<BuildingTypeId, BuildingDef> = {
     id: 'crewQuarters',
     name: 'Crew quarters',
     plot: 'build',
+    city: true,
     powerKw: -60,
     housing: { capacity: 36, quality: 5 },
     cost: cost(4000, { prefabStructures: 30 }),
@@ -347,6 +352,7 @@ export const BUILDINGS: Record<BuildingTypeId, BuildingDef> = {
     id: 'habitatDome',
     name: 'Habitat dome',
     plot: 'build',
+    city: true,
     powerKw: -150,
     housing: { capacity: 96, quality: 15 },
     cost: cost(15000, { prefabStructures: 80, glass: 20 }),
@@ -356,6 +362,7 @@ export const BUILDINGS: Record<BuildingTypeId, BuildingDef> = {
     id: 'warehouse',
     name: 'Warehouse',
     plot: 'build',
+    city: true,
     jobs: { technician: 1 },
     powerKw: -20,
     storageT: 8000,
@@ -366,6 +373,7 @@ export const BUILDINGS: Record<BuildingTypeId, BuildingDef> = {
     id: 'roverGarage',
     name: 'Rover garage',
     plot: 'build',
+    city: true,
     jobs: { technician: 1 },
     powerKw: -80,
     buses: 4,
@@ -394,6 +402,7 @@ export const BUILDINGS: Record<BuildingTypeId, BuildingDef> = {
     id: 'clinic',
     name: 'Clinic',
     plot: 'build',
+    city: true,
     jobs: { technician: 2 },
     powerKw: -120,
     cost: cost(10000, { prefabStructures: 25, machinery: 1 }),
@@ -403,6 +412,7 @@ export const BUILDINGS: Record<BuildingTypeId, BuildingDef> = {
     id: 'recreationCentre',
     name: 'Recreation centre',
     plot: 'build',
+    city: true,
     jobs: { technician: 2 },
     powerKw: -150,
     cost: cost(8000, { prefabStructures: 30, glass: 10 }),
@@ -412,6 +422,7 @@ export const BUILDINGS: Record<BuildingTypeId, BuildingDef> = {
     id: 'trainingCentre',
     name: 'Training centre',
     plot: 'build',
+    city: true,
     jobs: { technician: 2, engineer: 1 },
     powerKw: -150,
     cost: cost(15000, { prefabStructures: 30, machinery: 2 }),
@@ -421,6 +432,7 @@ export const BUILDINGS: Record<BuildingTypeId, BuildingDef> = {
     id: 'arcology',
     name: 'Arcology',
     plot: 'build',
+    city: true,
     powerKw: -500,
     housing: { capacity: 320, quality: 30 },
     cost: cost(60000, { prefabStructures: 250, glass: 60, steel: 40 }),
@@ -437,3 +449,15 @@ export const BUILDINGS: Record<BuildingTypeId, BuildingDef> = {
 };
 
 export const BUILDING_IDS = Object.keys(BUILDINGS) as BuildingTypeId[];
+
+/** Whether a player may put this building on such a plot; the game itself places the others. */
+export const canStandOn = (
+  def: BuildingDef,
+  plot: { kind: PlotKind; deposit: { goodId: RawGoodId } | null },
+): boolean => {
+  if (plot.kind === 'city') return def.city;
+  if (plot.kind === 'deposit') {
+    return def.plot === 'deposit' && def.depositGoods.includes(plot.deposit!.goodId);
+  }
+  return plot.kind === 'build' && def.plot === 'build';
+};

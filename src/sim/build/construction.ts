@@ -1,4 +1,4 @@
-import { BUILDINGS, type BuildingTypeId, type RecipeId } from '../../data/buildings';
+import { BUILDINGS, canStandOn, type BuildingTypeId, type RecipeId } from '../../data/buildings';
 import { MAX_LEVEL, scaledCost, scrapCents, upgradeCost, upgradeHours } from '../../data/balance';
 import type { GoodId } from '../../data/goods';
 import { fail, OK, type CommandResult } from '../commands';
@@ -8,10 +8,10 @@ import { activeCompany, buildingOwner, PLAYER, type CompanyId } from '../compani
 import { busy, newId, type Building, type GameState, type Priority } from '../state';
 import { evictResidents } from '../people/housing';
 import { releaseWorkers } from '../people/jobs';
-import { worldOf } from '../world/luna';
 import { connectToNetwork } from '../world/roads';
 import { createBelt, removeBelts, returnInputs } from './belts';
 import { pay, shortFor } from './cost';
+import { plotOf } from './plots';
 import { addBuilding, gridFor, sectionState } from './sections';
 import { cashIn, recognize } from '../finance/books';
 import { scrapHaulers } from '../haul/haulers';
@@ -39,18 +39,16 @@ export function build(
   actor: CompanyId = PLAYER,
 ): CommandResult {
   if (!activeCompany(state, actor)) return fail('NOT_FOUNDED');
-  const plot = worldOf(state).plots[cmd.plotId];
+  const plot = plotOf(state, cmd.plotId);
   const def = BUILDINGS[cmd.type];
   if (!plot || !def) return fail('UNKNOWN_ID');
   const section = sectionState(state, plot.sectionId);
   if (section?.owner !== actor) return fail('NOT_OWNED');
   if (!isUnlocked(state, actor, cmd.type)) return fail('NEEDS_RESEARCH');
   if (plotOccupied(state, plot.id)) return fail('PLOT_OCCUPIED');
-  if (def.plot === 'hub' || def.plot === 'public' || def.plot !== plot.kind) {
-    return fail('WRONG_PLOT_KIND');
-  }
-  if (def.plot === 'deposit' && !def.depositGoods.includes(plot.deposit!.goodId)) {
-    return fail('NO_DEPOSIT_MATCH');
+  if (!canStandOn(def, plot)) {
+    const rig = def.plot === 'deposit' && plot.kind === 'deposit';
+    return fail(rig ? 'NO_DEPOSIT_MATCH' : 'WRONG_PLOT_KIND');
   }
   const recipeId = cmd.recipeId ?? def.recipes[0] ?? null;
   if (recipeId !== null && !def.recipes.includes(recipeId)) return fail('INVALID_RECIPE');
