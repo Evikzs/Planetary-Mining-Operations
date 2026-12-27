@@ -1,3 +1,4 @@
+import { plotOf } from './build/plots';
 import { balance } from './ledger';
 import type { GameState } from './state';
 import { buildingOwner, companyOf, sectionOwner } from './companies';
@@ -83,6 +84,23 @@ export function checkInvariants(state: GameState): string[] {
     const route = state.haulRoutes.find((r) => r.id === h.routeId);
     if (h.routeId !== null && route?.companyId !== owner)
       problems.push(`hauler ${h.id} serves route ${h.routeId}, which company ${owner} has not set`);
+  }
+  for (const d of state.digs) {
+    const { givenKg, soilCents } = d;
+    if (!Number.isSafeInteger(givenKg) || givenKg < 0 || givenKg > d.kg)
+      problems.push(`dig ${d.id} has given ${givenKg} of ${d.kg} kg`);
+    if (!Number.isSafeInteger(soilCents) || soilCents < 0 || (givenKg === d.kg && soilCents > 0))
+      problems.push(`dig ${d.id} keeps ${soilCents} cents for ${d.kg - givenKg} kg`);
+  }
+  for (const s of state.sections) {
+    const digs = state.digs.filter((d) => d.sectionId === s.id);
+    const cents = digs.reduce((sum, d) => sum + d.landCents + d.soilCents, 0);
+    if (s.landCents < cents)
+      problems.push(`section ${s.id} is worth ${s.landCents} cents, its digs ${cents}`);
+  }
+  for (const b of state.buildings) {
+    if (!plotOf(state, b.plotId))
+      problems.push(`building ${b.id} stands on missing plot ${b.plotId}`);
   }
   for (const c of state.companies) problems.push(...booksBalanced(state, c.id));
   return problems;

@@ -4,20 +4,31 @@ import { DIG } from '../../../src/data/balance';
 import { nearest, strokeLength, type Flat } from '../../../src/shared/dig';
 import { angleBetween, type Vec3 } from '../../../src/shared/vec3';
 import { planDig, type DigPlan } from '../../../src/sim/build/digTool';
-import { gridFor, ownSection, sectionState, toDir, toFlat } from '../../../src/sim/build/sections';
+import { CITY_PLOTS, plotOf } from '../../../src/sim/build/plots';
+import {
+  addBuilding,
+  gridFor,
+  ownSection,
+  sectionState,
+  storageCapKg,
+  toDir,
+  toFlat,
+} from '../../../src/sim/build/sections';
 import type { CommandError } from '../../../src/sim/commands';
 import { companyOf, PLAYER } from '../../../src/sim/companies';
 import { applyCommand, createGame } from '../../../src/sim/engine';
+import { receiveGoods } from '../../../src/sim/finance/books';
 import { haulPoints } from '../../../src/sim/haul/roads';
 import { hashState } from '../../../src/sim/hash';
 import { checkInvariants } from '../../../src/sim/invariants';
+import { add, totalKg } from '../../../src/sim/inventory';
 import type { GameState } from '../../../src/sim/state';
 import { worldOf } from '../../../src/sim/world/luna';
 import { cellDir, cellOf, GRID_SIZE, REACH } from '../../../src/sim/world/roads';
 import { sectionAt } from '../../../src/sim/world/sections';
 import { addTestCompany } from '../../helpers/companies';
 import { ground, putDig, putRing, ringAt, ringSpots, round } from '../../helpers/digs';
-import { founded, freeNeighbour, haulRoad, HOME, takeSection } from '../../helpers/game';
+import { founded, freeNeighbour, haulRoad, HOME, run, takeSection } from '../../helpers/game';
 import { cash, setCash } from '../../helpers/rivals';
 
 const ok = { ok: true };
@@ -190,9 +201,9 @@ describe('where nobody can dig', () => {
       },
     ],
     ['at the hub', 'ON_PLOT', () => from([0.5, 0])],
-    ['beside a build plot', 'ON_PLOT', (s) => from(add(plotsOf(s, 'build')[0]!, 0.5))],
-    ['beside a deposit', 'ON_PLOT', (s) => from(add(plotsOf(s, 'deposit')[0]!, 0.5))],
-    ['beside a public plot', 'ON_PLOT', (s) => from(add(plotsOf(s, 'public')[0]!, 0.5))],
+    ['beside a build plot', 'ON_PLOT', (s) => from(aside(plotsOf(s, 'build')[0]!, 0.5))],
+    ['beside a deposit', 'ON_PLOT', (s) => from(aside(plotsOf(s, 'deposit')[0]!, 0.5))],
+    ['beside a public plot', 'ON_PLOT', (s) => from(aside(plotsOf(s, 'public')[0]!, 0.5))],
     [
       'beside a plot in a ring',
       'ON_PLOT',
@@ -239,7 +250,7 @@ describe('where nobody can dig', () => {
       },
     ],
   ];
-  function add([x, y]: Flat, d: number): Flat {
+  function aside([x, y]: Flat, d: number): Flat {
     const r = Math.hypot(x, y);
     return [x + (d * x) / r, y + (d * y) / r];
   }
@@ -388,6 +399,122 @@ describe('a closed line that makes no plot', () => {
       expect(Math.min(...plots.map((q) => apart(q, m)))).toBeGreaterThan(2.199);
     }
     expect(made).toBeGreaterThan(20);
+  });
+});
+
+describe('the crew at work', () => {
+  const soil = (s: GameState) => sectionState(s, HOME)!.depot.regolith ?? 0;
+  const pool = (s: GameState) => companyOf(s, PLAYER)!.books.pools.regolith?.basisCents ?? 0;
+  /** A company with an ordered trench of 2 units, at LM 40 a tonne of regolith. */
+  function trench() {
+    const s = founded();
+    s.market.regolith.lastCents = 4_000;
+    expect(order(s, ground(s, east(ringSpots(s)[0]!)))).toEqual(ok);
+    return s;
+  }
+
+  it('the regolith comes in step with the trench', () => {
+    const s = trench();
+    const before = soil(s);
+    run(s, 10);
+    expect(soil(s) - before).toBe(10_000);
+    run(s, 9);
+    expect(soil(s) - before).toBe(19_000);
+    run(s, 30);
+    expect(soil(s) - before).toBe(20_000);
+    expect(s.digs[0]).toMatchObject({ minutes: 20, givenKg: 20_000 });
+  });
+
+  it('the regolith goes on the books at its price, and the rest stays land', () => {
+    const s = trench();
+    const land = () => sectionState(s, HOME)!.landCents;
+    expect([land(), pool(s)]).toEqual([130_000, 0]);
+    run(s, 10);
+    expect([land(), pool(s)]).toEqual([90_000, 40_000]);
+    run(s, 10);
+    expect([land(), pool(s)]).toEqual([50_000, 80_000]);
+    expect(companyOf(s, PLAYER)!.books.landCents).toBe(50_000);
+    expect(s.digs[0]).toMatchObject({ landCents: 50_000, soilCents: 0 });
+  });
+
+  it('a ring opens its plot after the levelling, not before', () => {
+    const s = founded();
+    order(s, ringAt(s));
+    const [ring] = s.digs;
+    const plot = () => plotOf(s, CITY_PLOTS + ring!.id);
+    const levelling = run(s, ring!.workMinutes - 30);
+    expect(ring!.givenKg).toBe(ring!.kg);
+    expect(ring!.soilCents).toBe(0);
+    levelling.push(...run(s, 29));
+    expect(levelling.filter((e) => e.t === 'digDone')).toEqual([]);
+    expect(plot()).toBeUndefined();
+    const last = run(s, 1);
+    expect(last.filter((e) => e.t === 'digDone')).toEqual([
+      { t: 'digDone', digId: ring!.id, companyId: PLAYER },
+    ]);
+    expect(plot()).toMatchObject({ kind: 'city', sectionId: HOME });
+    expect(run(s, 60).filter((e) => e.t === 'digDone')).toEqual([]);
+  });
+
+  it('the depot takes the regolith above its cap', () => {
+    const s = trench();
+    const { depot } = sectionState(s, HOME)!;
+    const full = storageCapKg(s, HOME) - totalKg(depot);
+    add(depot, 'regolith', full);
+    receiveGoods(s, PLAYER, 'regolith', full, 0);
+    const before = soil(s);
+    run(s, 20);
+    expect(soil(s) - before).toBe(20_000);
+    expect(checkInvariants(s)).toEqual([]);
+  });
+
+  it('coarse steps dig what fine ticks dig', () => {
+    const [fine, coarse] = [founded(), founded()];
+    for (const s of [fine, coarse]) order(s, ringAt(s));
+    run(fine, 60);
+    run(coarse, 1, 'coarse');
+    expect(coarse.digs).toEqual(fine.digs);
+    run(fine, 60);
+    run(coarse, 1, 'coarse');
+    expect(coarse.digs).toEqual(fine.digs);
+    expect(coarse.digs[0]).toMatchObject({ soilCents: 0, givenKg: coarse.digs[0]!.kg });
+    expect(sectionState(coarse, HOME)!.landCents).toBe(sectionState(fine, HOME)!.landCents);
+  });
+
+  it('books and goods stay whole at every minute, for two digs side by side', () => {
+    const s = founded();
+    order(s, ringAt(s));
+    order(s, ringAt(s));
+    expect(s.digs).toHaveLength(2);
+    const [a, b] = s.digs;
+    for (let i = 0; i < 100; i++) {
+      run(s, 1);
+      expect(checkInvariants(s)).toEqual([]);
+    }
+    expect([a!.minutes, b!.minutes]).toEqual([a!.workMinutes, b!.workMinutes]);
+  });
+
+  it('counts what it dug among the goods made', () => {
+    const s = trench();
+    const made = s.stats.producedKg.regolith ?? 0;
+    run(s, 20);
+    expect((s.stats.producedKg.regolith ?? 0) - made).toBe(20_000);
+  });
+
+  it('an unfinished dig that lost regolith or money is a broken state', () => {
+    const s = founded();
+    const ring = putRing(s);
+    expect(checkInvariants(s)).toEqual([]);
+    ring.givenKg = ring.kg + 1;
+    expect(checkInvariants(s)).toHaveLength(1);
+    ring.givenKg = ring.kg;
+    ring.soilCents = 5;
+    expect(checkInvariants(s)).not.toEqual([]);
+    ring.soilCents = 0;
+    addBuilding(s, plotOf(s, CITY_PLOTS + ring.id)!, 'warehouse', 'active');
+    expect(checkInvariants(s)).toEqual([]);
+    s.digs.length = 0;
+    expect(checkInvariants(s)).toHaveLength(1);
   });
 });
 

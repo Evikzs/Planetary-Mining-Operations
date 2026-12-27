@@ -26,6 +26,7 @@ import { bankrupt } from '../../src/sim/rivals/solvency';
 import type { Building } from '../../src/sim/state';
 import { worldOf } from '../../src/sim/world/luna';
 import { localToDir, tangentBasis } from '../../src/shared/vec3';
+import { ringAt } from '../helpers/digs';
 import { founded, haulRoad, HOME, place, run, staff, takeSection } from '../helpers/game';
 
 function foundedState(ticks = 200) {
@@ -60,6 +61,23 @@ describe('save files', () => {
     expect(lines.every((l) => !('points' in l))).toBe(true);
     expect(hashState(deserializeState(saved))).toBe(hashState(s));
   }, 60_000);
+
+  it('a save in mid-dig goes on with the same hash', () => {
+    const s = founded();
+    expect(applyCommand(s, { t: 'dig', sectionId: HOME, points: ringAt(s) })).toEqual({ ok: true });
+    for (let i = 0; i < 25; i++) step(s, { mode: 'fine' });
+    const res = fromSaveFile(JSON.parse(JSON.stringify(toSaveFile(s, 0))));
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.state.digs[0]!.minutes).toBe(25);
+    expect(hashState(res.state)).toBe(hashState(s));
+    for (let i = 0; i < 200; i++) {
+      step(s, { mode: 'fine' });
+      step(res.state, { mode: 'fine' });
+    }
+    expect(s.digs[0]!.minutes).toBe(s.digs[0]!.workMinutes);
+    expect(hashState(res.state)).toBe(hashState(s));
+  });
 
   it('a save in mid-haul, mid-course and mid-belt goes on with the same hash', () => {
     const s = founded();

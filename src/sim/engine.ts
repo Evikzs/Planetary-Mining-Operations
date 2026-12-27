@@ -7,6 +7,7 @@ import {
   setRecipe,
   upgrade,
 } from './build/construction';
+import { digSystem } from './build/digs';
 import { dig } from './build/digTool';
 import { grantCharter } from './build/founding';
 import { powerSystem } from './build/power';
@@ -92,6 +93,7 @@ const clockSystem: System = {
 export const SYSTEMS: System[] = [
   clockSystem,
   constructionSystem,
+  digSystem,
   // Crews first: power and production must see the same workers at work.
   jobsSystem,
   commuteSystem,
