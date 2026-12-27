@@ -47,7 +47,7 @@ function links(v: RivalView): Link[] {
   for (const b of v.buildings) {
     if (b.status === 'constructing') continue;
     const { made, used } = flows.get(b.sectionId)!;
-    const richness = plots[b.plotId]!.deposit?.richness ?? 1;
+    const richness = plots[b.plotId]?.deposit?.richness ?? 1;
     for (const [g, t] of Object.entries(nominalOutputTph(state, b))) {
       count(made, g, t * richness * 24_000);
     }

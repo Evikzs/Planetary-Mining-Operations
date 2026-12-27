@@ -1,6 +1,7 @@
 import type { BuildingTypeId, RecipeId, Skill } from '../data/buildings';
 import type { GoodId } from '../data/goods';
 import type { Belt } from './build/belts';
+import type { Dig } from './build/digs';
 import type { SectionPower } from './build/power';
 import type { SimEvent } from './events';
 import type { Inventory } from './inventory';
@@ -105,6 +106,8 @@ export interface GameState {
   sections: SectionState[];
   buildings: Building[];
   belts: Belt[];
+  /** Trenches, on every section and of every owner. */
+  digs: Dig[];
   stats: Stats;
   people: People;
   /** Bus runs on the road or waiting for a bus. */
@@ -169,6 +172,7 @@ export function createInitialState(seed: number): GameState {
     sections: [],
     buildings: [],
     belts: [],
+    digs: [],
     stats: { producedKg: {}, soldKg: {}, boughtKg: {}, incomeCents: 0 },
     people: createPeople(),
     trips: [],

@@ -1,7 +1,7 @@
 import type { Vec3 } from '../../shared/vec3';
 import type { GameState } from '../state';
-import { worldOf } from '../world/luna';
 import { roadPath, type RoadNet } from '../world/roads';
+import { plotOf } from './plots';
 import { gridFor, sectionState } from './sections';
 
 export type Route = { points: Vec3[]; length: number } | null;
@@ -26,8 +26,8 @@ export function plotRoute(
   const key = `${fromPlotId}>${toPlotId}`;
   let route = cache.routes.get(key);
   if (route === undefined) {
-    const plots = worldOf(state).plots;
-    route = roadPath(gridFor(state, sectionId), net, plots[fromPlotId]!.dir, plots[toPlotId]!.dir);
+    const [from, to] = [plotOf(state, fromPlotId)!.dir, plotOf(state, toPlotId)!.dir];
+    route = roadPath(gridFor(state, sectionId), net, from, to);
     cache.routes.set(key, route);
   }
   return route;

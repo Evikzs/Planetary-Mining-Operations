@@ -124,6 +124,7 @@ export const PLOT_KIND_NAMES: Record<PlotKind, string> = {
   build: 'Build plot',
   deposit: 'Deposit',
   public: 'Public plot',
+  city: 'City plot',
 };
 
 export const SKILL_NAME: Record<Skill, string> = {

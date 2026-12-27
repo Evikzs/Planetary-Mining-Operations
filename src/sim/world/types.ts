@@ -21,7 +21,8 @@ export interface Section {
   hubPlotId: number;
 }
 
-export type PlotKind = 'hub' | 'deposit' | 'build' | 'public';
+/** 'city': level ground inside a trench that a player dug; the world itself has none. */
+export type PlotKind = 'hub' | 'deposit' | 'build' | 'public' | 'city';
 
 export interface Plot {
   id: number;

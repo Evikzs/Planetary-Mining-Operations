@@ -8,6 +8,7 @@ import {
 import { ROVER_SPEED } from '../../shared/scale';
 import { stopTimes, tripDuration, type Trip } from '../../shared/trips';
 import { len, sub, type Vec3 } from '../../shared/vec3';
+import { plotOf } from '../build/plots';
 import { plotRoute } from '../build/routes';
 import { nextShiftStartTick, shiftAt, shiftStartingAt } from '../clock';
 import type { System } from '../engine';
@@ -154,13 +155,12 @@ export function tripGeometry(
   state: GameState,
   trip: Pick<Trip, 'sectionId' | 'stops'> & { originPlotId: number },
 ): { points: Vec3[]; cum: number[] } {
-  const plots = worldOf(state).plots;
-  const plotOf = new Map(state.buildings.map((b) => [b.id, b.plotId]));
+  const plotIds = new Map(state.buildings.map((b) => [b.id, b.plotId]));
   let at = trip.originPlotId;
   const legs = trip.stops.map((stop) => {
-    const to = plotOf.get(stop.buildingId) ?? at;
+    const to = plotIds.get(stop.buildingId) ?? at;
     const leg = plotRoute(state, trip.sectionId, at, to) ?? {
-      points: [plots[at]!.dir, plots[to]!.dir],
+      points: [plotOf(state, at)!.dir, plotOf(state, to)!.dir],
     };
     at = to;
     return leg;

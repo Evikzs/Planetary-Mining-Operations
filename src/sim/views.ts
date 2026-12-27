@@ -407,7 +407,7 @@ export function buildWorldView(state: GameState, version: number): WorldView {
       id,
       a,
       b,
-      points: haulPoints(state, a, b).points,
+      points: haulPoints(state, a, b, id).points,
       built: progress === 1,
     })),
     belts: state.belts.map((b) => ({

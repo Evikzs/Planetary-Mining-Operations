@@ -1,3 +1,5 @@
+import { DIG } from '../../data/balance';
+import { nearest, type Flat, type Stroke } from '../../shared/dig';
 import { MAX_ROAD_SLOPE } from '../../shared/scale';
 import type { Terrain } from '../../shared/terrain';
 import {
@@ -20,6 +22,8 @@ const HALF = (GRID_SIZE - 1) / 2;
 /** World units around the hub; cells beyond are never passable. */
 export const REACH = 14;
 const NEAR_PLOT = 0.6;
+/** What a step next to a plot or over a trench costs a route, in steps over open ground. */
+const DETOUR = 3;
 const DIRS = [
   [1, 0],
   [-1, 0],
@@ -44,7 +48,7 @@ export interface SectionGrid {
   basis: { east: Vec3; north: Vec3 };
   radius: number;
   passable: Uint8Array;
-  /** Per-cell step multiplier: 1 + 4·slope², tripled next to plots. */
+  /** Per-cell step multiplier: 1 + 4·slope², tripled next to plots and over trenches. */
   cost: Float32Array;
   nearPlot: Uint8Array;
   hubComponent: Uint8Array;
@@ -181,17 +185,7 @@ export function buildSectionGrid(world: WorldLike, sectionId: number, hub: Vec3)
   const nearPlot = new Uint8Array(n);
   const plotDirs = world.plots.filter((p) => p.sectionId === sectionId).map((p) => p.dir);
   for (const pd of plotDirs) {
-    const c = sampler.cellOf(pd);
-    if (c === null) continue;
-    const ci = c % GRID_SIZE;
-    const cj = Math.floor(c / GRID_SIZE);
-    const r = Math.ceil(NEAR_PLOT / GRID_CELL);
-    for (let j = cj - r; j <= cj + r; j++) {
-      for (let i = ci - r; i <= ci + r; i++) {
-        if (i < 0 || j < 0 || i >= GRID_SIZE || j >= GRID_SIZE) continue;
-        if (Math.hypot(i - ci, j - cj) * GRID_CELL <= NEAR_PLOT) nearPlot[j * GRID_SIZE + i] = 1;
-      }
-    }
+    for (const c of cellsNear(sampler.cellOf(pd))) nearPlot[c] = 1;
   }
   for (let c = 0; c < n; c++) {
     const i = (c % GRID_SIZE) - HALF;
@@ -200,7 +194,7 @@ export function buildSectionGrid(world: WorldLike, sectionId: number, hub: Vec3)
     if (!sampler.passable(c)) continue;
     passable[c] = 1;
     const s = sampler.slope(c);
-    cost[c] = (1 + 4 * s * s) * (nearPlot[c] ? 3 : 1);
+    cost[c] = (1 + 4 * s * s) * (nearPlot[c] ? DETOUR : 1);
   }
   const hubComponent = new Uint8Array(n);
   const queue = [sampler.hubCell];
@@ -229,6 +223,55 @@ export function buildSectionGrid(world: WorldLike, sectionId: number, hub: Vec3)
   perWorld.set(sectionId, grid);
   gridCache.set(world, perWorld);
   return grid;
+}
+
+/** The cells next to a plot in the middle of a cell. */
+function cellsNear(cell: number | null): number[] {
+  if (cell === null) return [];
+  const ci = cell % GRID_SIZE;
+  const cj = Math.floor(cell / GRID_SIZE);
+  const r = Math.ceil(NEAR_PLOT / GRID_CELL);
+  const out: number[] = [];
+  for (let j = cj - r; j <= cj + r; j++) {
+    for (let i = ci - r; i <= ci + r; i++) {
+      if (i < 0 || j < 0 || i >= GRID_SIZE || j >= GRID_SIZE) continue;
+      if (Math.hypot(i - ci, j - cj) * GRID_CELL <= NEAR_PLOT) out.push(j * GRID_SIZE + i);
+    }
+  }
+  return out;
+}
+
+/**
+ * The grid of a section with trenches. New roads keep off the plots inside rings, as off the plots
+ * of the world, and cross a trench instead of running along it.
+ */
+export function dugGrid(
+  g: SectionGrid,
+  digs: readonly (Stroke & { middle: Flat | null })[],
+): SectionGrid {
+  const nearPlot = g.nearPlot.slice();
+  const cost = g.cost.slice();
+  const plotDirs = [...g.plotDirs];
+  for (const { middle } of digs) {
+    if (!middle) continue;
+    const dir = localToDir(g.hub, g.basis, middle[0], middle[1], g.radius);
+    plotDirs.push(dir);
+    for (const c of cellsNear(cellOf(g, dir))) {
+      if (nearPlot[c]) continue;
+      nearPlot[c] = 1;
+      cost[c]! *= DETOUR;
+    }
+  }
+  const reach = (DIG.width + GRID_CELL) / 2;
+  for (let c = 0; c < cost.length; c++) {
+    if (!cost[c]) continue;
+    const at: Flat = [
+      ((c % GRID_SIZE) - HALF) * GRID_CELL,
+      (Math.floor(c / GRID_SIZE) - HALF) * GRID_CELL,
+    ];
+    if (digs.some((d) => nearest(d, at).d < reach)) cost[c]! *= DETOUR;
+  }
+  return { ...g, nearPlot, cost, plotDirs };
 }
 
 /** The cells around one, in DIRS order. An array, not a generator: route searches call it often. */
@@ -344,7 +387,7 @@ export function routeCells(
     for (const nb of neighbors(c)) {
       if (!g.passable[nb]) continue;
       const nearStart = angleBetween(cellDir(g, nb), origin) * g.radius <= NEAR_PLOT;
-      const mult = nearStart && g.nearPlot[nb] ? g.cost[nb]! / 3 : g.cost[nb]!;
+      const mult = nearStart && g.nearPlot[nb] ? g.cost[nb]! / DETOUR : g.cost[nb]!;
       const nd = d + stepLen(c, nb) * mult;
       if (nd < (dist.get(nb) ?? Infinity)) {
         dist.set(nb, nd);

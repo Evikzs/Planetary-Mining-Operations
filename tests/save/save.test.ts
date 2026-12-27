@@ -13,6 +13,7 @@ import type { SaveFile } from '../../src/save/types';
 import fixture from '../fixtures/saves/v1-founding.json';
 import v2fixture from '../fixtures/saves/v2-founding.json';
 import v3fixture from '../fixtures/saves/v3-rivals.json';
+import v4fixture from '../fixtures/saves/v4-rivals.json';
 import { SKILLS } from '../../src/data/buildings';
 import { freshResearch } from '../../src/sim/research/state';
 import { checkInvariants } from '../../src/sim/invariants';
@@ -256,7 +257,21 @@ describe('save files', () => {
     ]);
   });
 
-  it('a version 3 save loads as version 4', () => {
+  it('a version 4 save loads as version 5, without digs', () => {
+    expect(v4fixture.version).toBe(4);
+    const res = fromSaveFile(v4fixture);
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    const s = res.state;
+    expect(s.digs).toEqual([]);
+    expect(toSaveFile(s, 0).version).toBe(5);
+    expect(s.companies).toHaveLength(6);
+    expect(checkInvariants(s)).toEqual([]);
+    for (let i = 0; i < 1440; i++) step(s, { mode: 'fine' });
+    expect(checkInvariants(s)).toEqual([]);
+  });
+
+  it('a version 3 save loads', () => {
     const res = fromSaveFile(v3fixture);
     expect(res.ok).toBe(true);
     if (!res.ok) return;

@@ -47,12 +47,12 @@ type Run = (cmd: Command) => Promise<boolean>;
 const BUILDABLE = Object.values(BUILDINGS).filter(
   (d) => d.plot === 'deposit' || d.plot === 'build',
 );
-const PLOT_ORDER = { hub: 0, deposit: 1, build: 2, public: 3 } as const;
+const PLOT_ORDER = { hub: 0, deposit: 1, build: 2, city: 3, public: 4 } as const;
 const PRIORITIES: Priority[] = ['high', 'normal', 'low'];
 
 /** Names that tell a section's plots apart: deposits by their good, the rest numbered by kind. */
 function namePlots(plots: Plot[]): Map<number, string> {
-  const counts = { hub: 0, deposit: 0, build: 0, public: 0 };
+  const counts = { hub: 0, deposit: 0, build: 0, city: 0, public: 0 };
   return new Map(
     plots.map((p) => {
       if (p.deposit) return [p.id, `${GOODS[p.deposit.goodId].name} deposit`];

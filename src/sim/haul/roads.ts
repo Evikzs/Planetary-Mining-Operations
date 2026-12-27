@@ -1,6 +1,7 @@
 import { HAUL } from '../../data/balance';
 import { add, angleBetween, arc, cross, dot, normalize, scale, type Vec3 } from '../../shared/vec3';
 import { pay, shortFor } from '../build/cost';
+import { ringsIn } from '../build/plots';
 import { hubDir, sectionState } from '../build/sections';
 import { fail, OK, type CommandResult } from '../commands';
 import { activeCompany, PLAYER, sectionOwner, type CompanyId } from '../companies';
@@ -13,15 +14,23 @@ import type { HaulerKind, HaulRoad } from './haulers';
 /** The room a road leaves round the middle of a plot, and how far off it starts to bend. */
 const PLOT_ROOM = 0.7;
 const BEND = 2.5;
+/** What it leaves beside a trench. */
+export const TRENCH_ROOM = 0.45;
+/** It goes round a ring whose trench runs no further than this from its middle, 1.4 units off the
+ * middle at least. A wider one it crosses, and keeps that room to the plot. */
+const RING_REACH = 2;
+const RING_ROOM = 1.4;
 
 /**
  * The line of a road between the hubs of two sections, a point every quarter unit: the great
- * circle, bent round the plots on its way. The rules go by the length of the circle.
+ * circle, bent round the plots on its way. The rules go by the length of the circle. An old road
+ * passes its id: rings that came after it keep off its line, so it does not move for them.
  */
 export function haulPoints(
   state: GameState,
   a: number,
   b: number,
+  roadId = Infinity,
 ): { points: Vec3[]; length: number } {
   const { plots, radius } = worldOf(state);
   const [from, to] = [hubDir(state, a), hubDir(state, b)];
@@ -31,16 +40,31 @@ export function haulPoints(
   const step = length / (points.length - 1);
   // How far each point lies aside of the circle.
   const off = points.map(() => 0);
-  for (const p of plots) {
-    if (p.kind === 'hub' || (p.sectionId !== a && p.sectionId !== b)) continue;
-    const along = Math.atan2(dot(p.dir, ahead), dot(p.dir, from)) * radius;
-    const aside = Math.asin(dot(p.dir, side)) * radius;
+  const rings = [...ringsIn(state, a), ...ringsIn(state, b)].filter((r) => r.id < roadId);
+  const spots = [
+    ...plots.flatMap((p) =>
+      p.kind !== 'hub' && (p.sectionId === a || p.sectionId === b)
+        ? [{ dir: p.dir, room: PLOT_ROOM }]
+        : [],
+    ),
+    ...rings.map(({ dir, reach }) => ({
+      dir,
+      room: reach > RING_REACH ? RING_ROOM : Math.max(RING_ROOM, reach + TRENCH_ROOM),
+    })),
+  ];
+  for (const { dir, room } of spots) {
+    const along = Math.atan2(dot(dir, ahead), dot(dir, from)) * radius;
+    const aside = Math.asin(dot(dir, side)) * radius;
     const gap = (off[Math.round(along / step)] ?? Infinity) - aside;
-    if (Math.abs(gap) >= PLOT_ROOM) continue;
-    const push = (gap < 0 ? -PLOT_ROOM : PLOT_ROOM) - gap;
+    if (Math.abs(gap) >= room) continue;
+    const push = (gap < 0 ? -room : room) - gap;
+    // A bend twice as long as it is deep comes no nearer than its deepest place.
+    const bend = Math.max(BEND, 2 * room);
     off.forEach((o, i) => {
-      const t = Math.min(1, Math.abs(i * step - along) / BEND);
-      off[i] = o + push * (1 - t * t) ** 2;
+      const t = Math.min(1, Math.abs(i * step - along) / bend);
+      // Over the first and the last unit it swings out from the hub.
+      const swing = Math.min(1, i * step, length - i * step);
+      off[i] = o + push * (1 - t * t) ** 2 * swing;
     });
   }
   const last = points.length - 1;

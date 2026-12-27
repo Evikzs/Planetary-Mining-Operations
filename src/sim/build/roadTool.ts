@@ -16,6 +16,7 @@ import {
 } from '../world/roads';
 import { sectionAt } from '../world/sections';
 import { pay, shortFor } from './cost';
+import { plotOf } from './plots';
 import { gridFor, sectionState } from './sections';
 
 /** Map units within which a click meets a road: a little over two cells. */
@@ -203,11 +204,10 @@ export function removeRoad(
   if (!stretch) return fail('NO_ROAD_HERE');
   const { g, line, lo, hi } = stretch;
   const net = section.roadNet!;
-  const { plots } = worldOf(state);
   // Every building stands on a road cell, the depot on the hub.
   const built = state.buildings
     .filter((b) => b.sectionId === section.id)
-    .map((b) => cellOf(g, plots[b.plotId]!.dir)!);
+    .map((b) => cellOf(g, plotOf(state, b.plotId)!.dir)!);
   // Lines of one cell only say that a plot lies on a road: they draw nothing.
   const others = net.polylines.filter((l) => l !== line && l.cells.length > 1);
   const rest = [part(g, line, 0, lo), part(g, line, hi, line.cells.length - 1)].filter(

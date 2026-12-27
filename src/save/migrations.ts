@@ -1,6 +1,6 @@
 import type { SaveFile } from './types';
 
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 
 export type Migrations = Record<number, (s: Record<string, unknown>) => Record<string, unknown>>;
 
@@ -75,6 +75,8 @@ export const MIGRATIONS: Migrations = {
       haulers: [],
     };
   },
+  // 4 → 5: nobody has dug yet.
+  4: (s) => ({ ...s, digs: [] }),
 };
 
 /** The fields migration 2 → 3 reads. */
