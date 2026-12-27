@@ -1,4 +1,5 @@
 import { DIG } from '../../data/balance';
+import type { BuildingDef } from '../../data/buildings';
 import {
   nearest,
   roomiest,
@@ -11,15 +12,17 @@ import {
 import { PLOT_SPACING } from '../../shared/scale';
 import { angleBetween, dot, normalize, type Vec3 } from '../../shared/vec3';
 import { fail, OK, type CommandError, type CommandResult } from '../commands';
-import { companyOf, PLAYER, type CompanyId } from '../companies';
+import { activeCompany, companyOf, PLAYER, type CompanyId } from '../companies';
+import { recognize } from '../finance/books';
 import { haulPoints, TRENCH_ROOM } from '../haul/roads';
 import { newId, type GameState } from '../state';
 import { worldOf } from '../world/luna';
 import { cellDir, cellOf, REACH, type SectionGrid } from '../world/roads';
 import { sectionAt } from '../world/sections';
 import { pay, shortFor } from './cost';
-import type { Dig } from './digs';
-import { ringsIn } from './plots';
+import { plotOccupied } from './construction';
+import { digDone, type Dig } from './digs';
+import { CITY_PLOTS, ringsIn } from './plots';
 import { actorSection, gridFor, groundOf, sectionState, toDir, toFlat } from './sections';
 
 /** A raw stroke of more points is no trench: the longest one takes 600. */
@@ -249,6 +252,40 @@ export function planDig(
   if (typeof section === 'string') return section;
   const laid = layOut(state, sectionId, points);
   return typeof laid === 'string' ? laid : laid.plan;
+}
+
+/** What filling in a trench takes: work, and as much regolith as came out of it. */
+export const fillCost = (d: Pick<Dig, 'kg'>): BuildingDef['cost'] => ({
+  cents: Math.round((d.kg * DIG.fillCentsPerUnit) / DIG.kgPerUnit),
+  materials: { regolith: d.kg / 1000 },
+});
+
+/** Closes a finished trench: its plot goes, and its land value with it. */
+export function fillIn(
+  state: GameState,
+  { digId }: { digId: number },
+  actor: CompanyId = PLAYER,
+): CommandResult {
+  const company = activeCompany(state, actor);
+  if (!company) return fail('NOT_FOUNDED');
+  const filled = state.digs.find((d) => d.id === digId);
+  if (!filled) return fail('UNKNOWN_ID');
+  const section = sectionState(state, filled.sectionId);
+  if (section?.owner !== actor) return fail('NOT_OWNED');
+  if (!digDone(filled)) return fail('DIGGING');
+  const plotId = CITY_PLOTS + digId;
+  if (plotOccupied(state, plotId)) return fail('PLOT_IN_USE');
+  const cost = fillCost(filled);
+  const short = shortFor(state, actor, section.depot, cost);
+  if (short) return fail(short);
+  const spent = pay(state, actor, section.depot, cost);
+  section.landCents -= filled.landCents;
+  company.books.landCents -= filled.landCents;
+  recognize(state, actor, -spent - filled.landCents);
+  state.digs = state.digs.filter((d) => d !== filled);
+  // A bus that left the plot keeps its line, so a save must hold it: the plot is gone.
+  for (const t of state.trips) if (t.originPlotId === plotId) delete t.originPlotId;
+  return OK;
 }
 
 /** Orders a trench. Its whole price goes on the books as land, the regolith until it comes out. */

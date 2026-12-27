@@ -69,6 +69,8 @@ export const ERROR_COPY: Record<CommandError, string> = {
   ON_PLOT: 'Keep the trench away from plots and buildings.',
   ON_TRENCH: 'A trench cannot cross another one, or itself.',
   TRENCH_LIMIT: 'A section takes 2.4 km of trench at most.',
+  DIGGING: 'Wait until the crew has finished this trench.',
+  PLOT_IN_USE: 'Demolish the building on its plot first.',
 };
 
 /** Why a closed trench makes no plot, before the player orders it. */

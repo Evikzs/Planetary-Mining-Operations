@@ -78,6 +78,10 @@ function releaseSection(state: GameState, sectionId: number) {
   let bookCents = section.landCents;
   companyOf(state, from)!.books.landCents -= section.landCents;
   section.landCents = 0;
+  // The digs stay with the section; the next owner pays for the land as a whole.
+  for (const d of state.digs) {
+    if (d.sectionId === sectionId) Object.assign(d, { landCents: 0, soilCents: 0 });
+  }
   for (const [g, kg] of Object.entries(goods) as [GoodId, number][]) {
     bookCents += releaseGoods(state, from, g, kg, 'capitalise');
   }

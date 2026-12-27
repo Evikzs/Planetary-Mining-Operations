@@ -81,6 +81,7 @@ export type Command =
   | { t: 'removeRoad'; sectionId: number; at: Vec3 }
   /** A stroke as the hand drew it: the simulation smooths and closes it. */
   | { t: 'dig'; sectionId: number; points: Vec3[] }
+  | { t: 'fillIn'; digId: number }
   /** An empty list leads the belt straight again. */
   | { t: 'rerouteBelt'; beltId: number; waypoints: Vec3[] }
   | { t: 'buildDirectBelt'; buildingId: number; targetId: number }
@@ -141,7 +142,9 @@ export type CommandError =
   | 'ON_ROAD'
   | 'ON_PLOT'
   | 'ON_TRENCH'
-  | 'TRENCH_LIMIT';
+  | 'TRENCH_LIMIT'
+  | 'DIGGING'
+  | 'PLOT_IN_USE';
 
 export type CommandResult = { ok: true } | { ok: false; error: CommandError };
 
