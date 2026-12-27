@@ -23,10 +23,10 @@ export const ground = (s: GameState, places: readonly Flat[], sectionId = HOME):
   places.map((p) => toDir(gridFor(s, sectionId), p));
 
 /**
- * Places round which a ring of radius 1 is legal, nearest to the hub first; `count` of them can
- * lie side by side. The ground is good for a road up to 1.9 units from each.
+ * Places round which a ring of radius `r` is legal, nearest to the hub first; `count` of them can
+ * lie side by side. The ground is good for a road up to 0.9 units outside each ring.
  */
-export function ringSpots(s: GameState, count = 1, sectionId = HOME): Flat[] {
+export function ringSpots(s: GameState, count = 1, sectionId = HOME, r = 1): Flat[] {
   const g = gridFor(s, sectionId);
   const near = (dir: Vec3) => angleBetween(dir, g.hub) * g.radius < 20;
   const plots = worldOf(s).plots.flatMap((p) => (near(p.dir) ? [toFlat(g, p.dir)] : []));
@@ -40,8 +40,8 @@ export function ringSpots(s: GameState, count = 1, sectionId = HOME): Flat[] {
     .map((c) => toFlat(g, cellDir(g, c)))
     .sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
   const open = ([x, y]: Flat): boolean => {
-    for (let r = 0.25; r <= 1.9; r += 0.15) {
-      for (const p of round([x, y], r, 24)) {
+    for (let out = 0.25; out <= r + 0.9; out += 0.15) {
+      for (const p of round([x, y], out, 24)) {
         const c = cellOf(g, toDir(g, p));
         if (c === null || !g.passable[c]) return false;
       }
@@ -51,9 +51,10 @@ export function ringSpots(s: GameState, count = 1, sectionId = HOME): Flat[] {
   const found: Flat[] = [];
   for (const at of cells) {
     if (found.length === count) break;
-    if (found.some((f) => apart(f, at) < 2.7) || plots.some((p) => apart(p, at) < 2.3)) continue;
-    if (lines.some((l) => nearest(l, at).d < 1.5)) continue;
-    if (digs.some((d) => nearest(d, at).d < 1.7)) continue;
+    if (found.some((f) => apart(f, at) < 2 * r + 0.7)) continue;
+    if (plots.some((p) => apart(p, at) < r + 1.3)) continue;
+    if (lines.some((l) => nearest(l, at).d < r + 0.5)) continue;
+    if (digs.some((d) => nearest(d, at).d < r + 0.7)) continue;
     if (open(at)) found.push(at);
   }
   if (found.length < count) throw new Error(`section ${sectionId} has ${found.length} ring spots`);

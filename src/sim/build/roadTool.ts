@@ -1,7 +1,7 @@
 import { ROAD_CENTS_PER_CELL } from '../../data/balance';
 import { add, angleBetween, normalize, type Vec3 } from '../../shared/vec3';
 import { fail, OK, type CommandError, type CommandResult } from '../commands';
-import { activeCompany, companyOf, PLAYER, type CompanyId } from '../companies';
+import { companyOf, PLAYER, type CompanyId } from '../companies';
 import { newId, type GameState, type SectionState } from '../state';
 import { worldOf } from '../world/luna';
 import {
@@ -17,7 +17,7 @@ import {
 import { sectionAt } from '../world/sections';
 import { pay, shortFor } from './cost';
 import { plotOf } from './plots';
-import { gridFor, sectionState } from './sections';
+import { actorSection, gridFor, sectionState } from './sections';
 
 /** Map units within which a click meets a road: a little over two cells. */
 const CLICK_REACH = 0.55;
@@ -27,18 +27,6 @@ export interface RoadPlan {
   /** Grid cells that are no road yet; only they cost money. */
   cells: number;
   cents: number;
-}
-
-/** The actor's section, or why its roads are not the actor's to edit. */
-function ownSection(
-  state: GameState,
-  sectionId: number,
-  actor: CompanyId,
-): SectionState | CommandError {
-  if (!activeCompany(state, actor)) return 'NOT_FOUNDED';
-  if (!worldOf(state).sections[sectionId]) return 'UNKNOWN_ID';
-  const section = sectionState(state, sectionId);
-  return section?.owner === actor ? section : 'NOT_OWNED';
 }
 
 /** The cells of a road between two points of a section. An end close to a road starts on it. */
@@ -84,7 +72,7 @@ export function planRoad(
   to: Vec3,
   actor: CompanyId = PLAYER,
 ): RoadPlan | CommandError {
-  const section = ownSection(state, sectionId, actor);
+  const section = actorSection(state, sectionId, actor);
   if (typeof section === 'string') return section;
   const plan = layOut(state, section, from, to);
   return typeof plan === 'string' ? plan : plan.cost;
@@ -109,7 +97,7 @@ export function buildRoad(
   cmd: { sectionId: number; from: Vec3; to: Vec3 },
   actor: CompanyId = PLAYER,
 ): CommandResult {
-  const section = ownSection(state, cmd.sectionId, actor);
+  const section = actorSection(state, cmd.sectionId, actor);
   if (typeof section === 'string') return fail(section);
   const plan = layOut(state, section, cmd.from, cmd.to);
   if (typeof plan === 'string') return fail(plan);
@@ -198,7 +186,7 @@ export function removeRoad(
   cmd: { sectionId: number; at: Vec3 },
   actor: CompanyId = PLAYER,
 ): CommandResult {
-  const section = ownSection(state, cmd.sectionId, actor);
+  const section = actorSection(state, cmd.sectionId, actor);
   if (typeof section === 'string') return fail(section);
   const stretch = findStretch(state, section, cmd.at);
   if (!stretch) return fail('NO_ROAD_HERE');

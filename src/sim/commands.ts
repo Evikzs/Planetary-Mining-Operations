@@ -79,6 +79,8 @@ export type Command =
   | { t: 'assignHauler'; haulerId: number; routeId: number | null }
   | { t: 'buildRoad'; sectionId: number; from: Vec3; to: Vec3 }
   | { t: 'removeRoad'; sectionId: number; at: Vec3 }
+  /** A stroke as the hand drew it: the simulation smooths and closes it. */
+  | { t: 'dig'; sectionId: number; points: Vec3[] }
   /** An empty list leads the belt straight again. */
   | { t: 'rerouteBelt'; beltId: number; waypoints: Vec3[] }
   | { t: 'buildDirectBelt'; buildingId: number; targetId: number }
@@ -133,7 +135,13 @@ export type CommandError =
   | 'ROAD_IN_USE'
   | 'NO_ROAD_HERE'
   | 'NO_BELT_MATCH'
-  | 'TOO_MANY_POINTS';
+  | 'TOO_MANY_POINTS'
+  | 'TOO_SHORT'
+  | 'TOO_STEEP'
+  | 'ON_ROAD'
+  | 'ON_PLOT'
+  | 'ON_TRENCH'
+  | 'TRENCH_LIMIT';
 
 export type CommandResult = { ok: true } | { ok: false; error: CommandError };
 

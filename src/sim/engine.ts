@@ -7,6 +7,7 @@ import {
   setRecipe,
   upgrade,
 } from './build/construction';
+import { dig } from './build/digTool';
 import { grantCharter } from './build/founding';
 import { powerSystem } from './build/power';
 import { productionSystem } from './build/production';
@@ -226,6 +227,8 @@ export function applyCommand(
       return buildRoad(state, cmd, actor);
     case 'removeRoad':
       return removeRoad(state, cmd, actor);
+    case 'dig':
+      return dig(state, cmd, actor);
     case 'rerouteBelt':
       return rerouteBelt(state, cmd, actor);
     case 'buildDirectBelt':

@@ -14,11 +14,24 @@ import { buildSectionGrid, createRoadNet, dugGrid, type SectionGrid } from '../w
 import { NO_POWER } from './power';
 import { ALL_MET } from '../people/needs';
 import type { Plot } from '../world/types';
-import type { CompanyId } from '../companies';
+import type { CommandError } from '../commands';
+import { activeCompany, type CompanyId } from '../companies';
 import { modifiersAt } from '../research/modifiers';
 
 export function sectionState(state: GameState, sectionId: number): SectionState | undefined {
   return state.sections.find((s) => s.id === sectionId);
+}
+
+/** The actor's section, or why its ground is not the actor's to change. */
+export function actorSection(
+  state: GameState,
+  sectionId: number,
+  actor: CompanyId,
+): SectionState | CommandError {
+  if (!activeCompany(state, actor)) return 'NOT_FOUNDED';
+  if (!worldOf(state).sections[sectionId]) return 'UNKNOWN_ID';
+  const section = sectionState(state, sectionId);
+  return section?.owner === actor ? section : 'NOT_OWNED';
 }
 
 export function hubDir(state: GameState, sectionId: number): Vec3 {

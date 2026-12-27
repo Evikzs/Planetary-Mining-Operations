@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CODEX } from '../../src/data/codex';
 import { NARRATOR_LINES } from '../../src/data/companions/narrator';
 import { VETERAN_LINES } from '../../src/data/companions/veteran';
-import { alertText, ERROR_COPY } from '../../src/data/copy';
+import { alertText, ERROR_COPY, NO_PLOT_COPY } from '../../src/data/copy';
 
 describe('copy', () => {
   it('every CommandError has copy', () => {
@@ -56,6 +56,21 @@ describe('copy', () => {
       NO_ROAD_HERE: 'There is no road here.',
       NO_BELT_MATCH: 'That building takes nothing this one makes, or a belt joins them already.',
       TOO_MANY_POINTS: 'A belt passes four points at most.',
+      TOO_SHORT: 'A trench needs 40 m at least.',
+      TOO_STEEP: 'The ground is too steep to dig there.',
+      ON_ROAD: 'Keep the trench off the roads.',
+      ON_PLOT: 'Keep the trench away from plots and buildings.',
+      ON_TRENCH: 'A trench cannot cross another one, or itself.',
+      TRENCH_LIMIT: 'A section takes 2.4 km of trench at most.',
+    });
+  });
+
+  it('says why a closed trench makes no plot', () => {
+    expect(NO_PLOT_COPY).toEqual({
+      small: 'Too small for a plot. Draw it wider.',
+      nearPlot: 'Too close to another plot to make one.',
+      full: 'This section has its 4 new plots, so it makes no plot.',
+      cutOff: 'No road reaches the middle, so it makes no plot.',
     });
   });
 
@@ -110,6 +125,7 @@ describe('player-facing copy', () => {
       ...Object.values(NARRATOR_LINES).flat(),
       ...Object.values(VETERAN_LINES).flat(),
       ...Object.values(ERROR_COPY),
+      ...Object.values(NO_PLOT_COPY),
     ];
     expect(texts.filter((t) => MOBILE_WORDS.test(t))).toEqual([]);
   });

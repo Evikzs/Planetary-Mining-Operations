@@ -192,7 +192,7 @@ export function roomiest(s: Stroke, room: (p: Flat) => number): { p: Flat; room:
   for (let x = step / 2; x < width; x += step) {
     for (let y = step / 2; y < height; y += step) best = better(best, [west + x, south + y]);
   }
-  for (let finer = 0; finer < 3 && best; finer++) {
+  for (let finer = 0; finer < 6 && best; finer++) {
     step /= 2;
     const [x, y] = best.p;
     for (const dx of [-step, 0, step]) {

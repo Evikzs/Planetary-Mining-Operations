@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { makeBenchState, makeRivalBenchState } from '../../bot/scenes';
 import { toSaveFile } from '../../src/save/saveFile';
 import { serializeState } from '../../src/save/serialize';
+import { planDig } from '../../src/sim/build/digTool';
+import { gridFor, toDir } from '../../src/sim/build/sections';
 import { step } from '../../src/sim/engine';
+import { founded, HOME } from '../helpers/game';
 
 /** Median of 101 fine ticks, after 10 to settle. */
 function medianTickMs(s: ReturnType<typeof makeBenchState>): number {
@@ -40,6 +43,24 @@ describe('simulation performance', () => {
     }
     expect(slowest).toBeLessThan(100);
   }, 120_000);
+
+  // The page asks for a plan several times a second while the player draws.
+  it.each([
+    ['a knot over the whole section', 0.7, 1.1],
+    ['a ring as long as a section allows', 0.0035, 0.0035],
+  ])('the plan of %s: median < 40 ms', (_, east, north) => {
+    const s = founded();
+    const g = gridFor(s, HOME);
+    const stroke = Array.from({ length: 2000 }, (_, i) =>
+      toDir(g, [9 * Math.sin(i * east), 9 * Math.cos(i * north)]),
+    );
+    const times = Array.from({ length: 21 }, () => {
+      const t0 = performance.now();
+      planDig(s, HOME, stroke);
+      return performance.now() - t0;
+    });
+    expect(times.sort((a, b) => a - b)[10]).toBeLessThan(40);
+  });
 
   it('the rival-bench save is at least 50% smaller without trip and belt geometry, and encodes in < 60 ms', () => {
     const s = makeRivalBenchState(1);

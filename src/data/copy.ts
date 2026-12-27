@@ -5,6 +5,7 @@ import type { SimEvent } from '../sim/events';
 import type { BuildingStatus, Priority } from '../sim/state';
 import type { HaulerKind, RouteIssue } from '../sim/haul/haulers';
 import type { NewsItem } from '../sim/news';
+import type { NoPlot } from '../sim/build/digTool';
 import type { PlotKind } from '../sim/world/types';
 import { formatMoney } from '../ui/format';
 import type { BuildingTypeId, Skill } from './buildings';
@@ -62,6 +63,20 @@ export const ERROR_COPY: Record<CommandError, string> = {
   NO_ROAD_HERE: 'There is no road here.',
   NO_BELT_MATCH: 'That building takes nothing this one makes, or a belt joins them already.',
   TOO_MANY_POINTS: 'A belt passes four points at most.',
+  TOO_SHORT: 'A trench needs 40 m at least.',
+  TOO_STEEP: 'The ground is too steep to dig there.',
+  ON_ROAD: 'Keep the trench off the roads.',
+  ON_PLOT: 'Keep the trench away from plots and buildings.',
+  ON_TRENCH: 'A trench cannot cross another one, or itself.',
+  TRENCH_LIMIT: 'A section takes 2.4 km of trench at most.',
+};
+
+/** Why a closed trench makes no plot, before the player orders it. */
+export const NO_PLOT_COPY: Record<NoPlot, string> = {
+  small: 'Too small for a plot. Draw it wider.',
+  nearPlot: 'Too close to another plot to make one.',
+  full: 'This section has its 4 new plots, so it makes no plot.',
+  cutOff: 'No road reaches the middle, so it makes no plot.',
 };
 
 export const BUILDING_STATUS: Record<BuildingStatus, string> = {
