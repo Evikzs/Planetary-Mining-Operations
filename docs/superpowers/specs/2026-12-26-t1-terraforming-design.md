@@ -1,11 +1,11 @@
 # T1 design: terraforming (dig, ring, build)
 
-- **Status:** requested by the owner on 2026-12-26. The owner chose the goal (section 1). The other rules are the builder's proposal and wait for the owner's review. **Do not build before that review.**
-- **Checked:** against the finished M2b on 2026-12-26. Section 6 has the corrected facts. Section 9 has the gaps, each with a proposal.
+- **Status:** requested by the owner on 2026-12-26. **Approved by the owner on 2026-12-27**, with the answers in section 8 and the proposals in section 9. In build.
+- **Checked:** against the finished M2b on 2026-12-26. Section 6 has the corrected facts. Section 9 has the gaps, each with its approved rule.
 - **Parent:** [the game design specification](2026-10-27-planetary-mining-operations-design.md), sections 4.4, 4.5 and 9.3.
 - **Look:** [A1 design](2026-11-17-a1-art-redo-design.md): its tokens, its kit and its light.
 - **Goes with:** [A2 brief: the city overhaul](2026-12-26-a2-city-overhaul-brief.md).
-- **Order (proposal):** after M2b is finished. T1 needs M2b's map tools and city buildings.
+- **Order:** after M2b. T1 needs M2b's map tools and city buildings.
 - **Numbers:** every number is a starting value. The balance bot tunes them.
 
 ## 1. Owner decisions (2026-12-26)
@@ -78,7 +78,7 @@ One ring gives about 60 t of regolith. With 15 t of steel that makes about 36 t 
 | Rule | Starting value |
 |---|---|
 | Trench | 0.4 units wide (16 m), 0.15 units deep (6 m) |
-| Cost of a dig | LM 400 a unit of length |
+| Cost of a dig | LM 250 a unit of length, plus the market price of its 10 t of regolith (together LM 400 at the start) |
 | Regolith | 10 t a unit of length, to the section's depot |
 | Time | 10 game minutes a unit: a 2-unit trench takes 20 real seconds at 1× |
 | Ring | Room inside for a circle of radius 0.75 units; at least 2.2 units between its middle and every other plot |
@@ -88,21 +88,23 @@ One ring gives about 60 t of regolith. With 15 t of steel that makes about 36 t 
 | Fill in | LM 200 a unit; takes back 10 t of regolith a unit from the depot |
 
 - **City plot:** a new plot kind. It takes crew quarters, habitat dome, arcology, clinic, recreation centre, training centre, warehouse, rover garage and solar array. It does not take factories, extraction or labs.
-- **Not allowed:** outside your own section, beyond the reach of the road grid, across another trench, or on a building, a road, a plot or a deposit.
-- **Money:** at the base price of LM 15 a tonne, a unit of trench gives regolith worth LM 150 and costs LM 400. Regolith must pass LM 40 a tonne before a dig pays for itself. The cost goes on the books as land, as roads do.
+- **Not allowed:** outside your own section, beyond the reach of the road grid, on ground steeper than 0.35, across another trench, or on a building, a road, a plot or a deposit. A dig may pass under a belt.
+- **A closed line that is too small, or too near a plot,** is a trench without a plot. The tool bar says why before the player confirms.
+- **Money:** the player pays the market price for the regolith and LM 250 a unit on top, so a dig never pays for itself. The books take the regolith as goods at that price and the LM 250 as land. Fill-in writes that land value off.
 - **Storage:** the depot takes the regolith even above its cap. Goods never vanish.
 - **Staff:** a dig needs no job slots, the same as construction. The crew on the map is picture only.
-- **Roads:** a new road goes round a trench. The road to a city plot crosses its ring on a flat bridge.
+- **Roads:** every road crosses a trench on a flat bridge. One distance holds for haul roads and rings: a haul road bends round a ring at that distance, and no ring comes nearer to a haul road.
+- **Mouse:** while the dig tool is in hand, the left button draws. W A S D and the wheel move the map, and the right button turns it.
 - **Owner change:** digs and city plots stay with the section.
-- **Rivals:** the dig command works for every company. The rival AI does not use it in this version. The owner log says that rivals follow the same rules, so the owner must confirm this gap.
+- **Rivals:** the dig command works for every company. The rival AI does not use it in this version. The owner confirmed this gap on 2026-12-27.
 
 ## 6. Constraints for the plan
 
 - **The world is shared.** `worldOf` caches one world per seed, and every game on that seed uses it. A dig must never change `world.plots` or `world.terrain`. Digs and city plots live in the game state.
 - **Plot lookups.** 22 functions in `src/sim` read the world's plots directly. Eight of them need to know the city plots too. Four throw an error on a plot that the world does not have: `plotRoute`, `tripGeometry`, `removeRoad` and `links` of the rivals. Four leave it out: `build`, `buildSectionGrid`, `haulPoints` and `buildWorldView`. The page finds each plot in the world view, so it gets them from `buildWorldView`. If factories may stand on a city plot too, `beltPath` is the ninth.
 - **City plot ids.** The id of a world plot is its index in `world.plots`. A city plot needs an id that no world plot has and that no later dig gets again. `PlotLayer.setWorld` must notice a new id: today it compares the number of plots and the taken ones.
-- **Terrain copies.** The simulation, the renderer and each chunk worker build their own terrain from the seed. The picture needs the seed terrain plus the digs. The simulation only needs the dug cells as not passable.
-- **Road grid cache.** `gridCache` knows a grid by world and section. It must also notice a new dig.
+- **Terrain copies.** The simulation, the renderer and each chunk worker build their own terrain from the seed. The picture needs the seed terrain plus the digs. The simulation keeps the seed terrain: roads cross a trench on a bridge.
+- **Road grid cache.** `gridCache` knows a grid by world and section. It must also notice a new city plot.
 - **Ground chunks.** Built chunks stay in a cache. A dig must rebuild the chunks that it touches, and keep the old ones on screen until the new ones are ready.
 - **Ground detail.** Below the camera a ground cell is 0.08 units at altitude 9 and 0.15 units at altitudes 15 to 20. So a trench is 5 cells wide, then under 3. Chunks with a dig need finer cells there, or the edge steps.
 - **Saves:** `SAVE_VERSION` goes from 4 to 5. The migration adds an empty list of digs.
@@ -119,12 +121,16 @@ One ring gives about 60 t of regolith. With 15 t of steel that makes about 36 t 
 - Balance bot: digging alone never raises company value.
 - End-to-end, both windows: draw a trench; draw a ring and build crew quarters on it; fill in a trench.
 
-## 8. For the owner to check
+## 8. The owner's answers (2026-12-27)
+
+The owner approved all of these, and the proposals of section 9 with them:
 
 1. City plots take homes, care, training, storage, garages and solar arrays only. Factories stay on the 12 build plots.
 2. Rivals do not dig in this version.
 3. At most 4 new plots a section.
-4. T1 comes after M2b.
+4. T1 starts now, after M2b.
+5. A unit of trench costs LM 250 plus the market price of its 10 t of regolith.
+6. Every road crosses a trench on a flat bridge.
 
 ## 9. Check against the finished M2b (2026-12-26)
 
@@ -135,9 +141,9 @@ One ring gives about 60 t of regolith. With 15 t of steel that makes about 36 t 
 - **Sums.** A ring gives 59.7 t of regolith. That makes 44.8 t of concrete and, with 14.9 t of steel, 35.8 t of prefab structures.
 - **Tools.** The tool bar, the preview, the cost line and the right-click of M2b take a third tool as they are. Roads already go on the books as land.
 
-### Gaps, each with a proposal
+### Gaps, each with its approved rule
 
-| Gap | Proposal |
+| Gap | Rule |
 |---|---|
 | **Digging makes money.** First, own goods enter the books at no cost, so with the whole price booked as land each sale of regolith is pure profit. The 60 units of one section raised net assets by LM 6,200 to LM 7,100 at the start and by LM 13,800 to LM 18,000 at day 110. Second, prices climb with the colony: regolith was above LM 40 in 22% to 35% of the hours of a 150-day game. Both break the first anti-goal. | A unit costs LM 250 plus the market price of its 10 t of regolith, which is LM 400 at the start. The books take the regolith at that price and the LM 250 as land. The same digs then lowered net assets each time: by LM 1,700 at the start and by LM 3,900 to LM 15,000 at day 110. |
 | **A filled trench stays on the books** as land. | Fill-in writes its land value off. |
