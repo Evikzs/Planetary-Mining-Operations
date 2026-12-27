@@ -1,4 +1,5 @@
 import { OFFLINE } from '../data/balance';
+import { planDig } from '../sim/build/digTool';
 import { planRoad, stretchAt } from '../sim/build/roadTool';
 import { applyCommand, createGame, step } from '../sim/engine';
 import type { SimEvent } from '../sim/events';
@@ -180,6 +181,11 @@ export class SimHost {
       case 'stretchAt': {
         const stretch = stretchAt(this.state, msg.sectionId, msg.at);
         this.deps.post({ t: 'stretch', id: msg.id, points: stretch?.points ?? null });
+        return;
+      }
+      case 'planDig': {
+        const plan = planDig(this.state, msg.sectionId, msg.points);
+        this.deps.post({ t: 'digPlan', id: msg.id, plan });
         return;
       }
       case 'exportSave': {

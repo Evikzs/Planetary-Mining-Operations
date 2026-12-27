@@ -4,12 +4,17 @@ import { openLot } from '../../src/sim/auctions';
 import type { BuildingTypeId } from '../../src/data/buildings';
 import { rpPerHour } from '../../src/sim/research/research';
 import { addTestCompany } from '../helpers/companies';
-import { place, run, staff } from '../helpers/game';
+import { freeNeighbour, place, run, staff } from '../helpers/game';
 import { ownersByBuilding, PLAYER } from '../../src/sim/companies';
 import { applyCommand, createGame, step } from '../../src/sim/engine';
 import type { Contract } from '../../src/sim/contracts/contracts';
 import { addWorker, indexOfId, SKILL_CODE } from '../../src/sim/people/store';
-import { ownSection } from '../../src/sim/build/sections';
+import { CITY_PLOTS } from '../../src/sim/build/plots';
+import { gridFor, ownSection, sectionState, toDir } from '../../src/sim/build/sections';
+import { strokeLength } from '../../src/shared/dig';
+import { putDig, putRing, ringAt } from '../helpers/digs';
+import { receiveGoods } from '../../src/sim/finance/books';
+import { returnSection } from '../../src/sim/rivals/solvency';
 import {
   buildMotionView,
   buildUiSnapshot,
@@ -384,4 +389,92 @@ describe('views', () => {
     expect(Math.min(...times)).toBeLessThan(2);
     expect(JSON.stringify(buildUiSnapshot(s)).length).toBeLessThan(200_000);
   }, 30_000);
+});
+
+describe('digs on the page', () => {
+  it('the world view shows trenches, rings and the plots inside them', () => {
+    const s = founded();
+    const ring = putRing(s);
+    const trench = putDig(
+      s,
+      [
+        [200, 0],
+        [203, 0],
+      ],
+      { minutes: 5 },
+    );
+    const view = buildWorldView(s, 1);
+    const g = gridFor(s, home);
+    const seen = (d: typeof ring) => ({
+      id: d.id,
+      sectionId: home,
+      points: d.line.map((p) => toDir(g, p)),
+      closed: d.closed,
+      middle: d.middle && toDir(g, d.middle),
+      length: strokeLength(d),
+      kg: d.kg,
+      workMinutes: d.workMinutes,
+    });
+    expect(view.digs).toEqual([
+      { ...seen(ring), done: true },
+      { ...seen(trench), done: false },
+    ]);
+    expect(view.plots.filter((p) => p.kind === 'city')).toEqual([
+      {
+        id: CITY_PLOTS + ring.id,
+        sectionId: home,
+        kind: 'city',
+        dir: toDir(g, ring.middle!),
+        deposit: null,
+      },
+    ]);
+    expect(view.plots).toHaveLength(world.plots.length + 1);
+    expect(structuredClone(view)).toEqual(view);
+  });
+
+  it('a new dig, a finished one and a filled one each change the world', () => {
+    const s = founded();
+    let sig = worldSignature(s);
+    const changed = () => {
+      const next = worldSignature(s);
+      const moved = next !== sig;
+      sig = next;
+      return moved;
+    };
+    expect(applyCommand(s, { t: 'dig', sectionId: home, points: ringAt(s) }).ok).toBe(true);
+    expect(changed()).toBe(true);
+    const [ring] = s.digs;
+    run(s, 50);
+    expect(changed()).toBe(false);
+    run(s, ring!.workMinutes - 50);
+    expect(changed()).toBe(true);
+    sectionState(s, home)!.depot.regolith = ring!.kg;
+    receiveGoods(s, PLAYER, 'regolith', ring!.kg, 0);
+    expect(applyCommand(s, { t: 'fillIn', digId: ring!.id }).ok).toBe(true);
+    expect(changed()).toBe(true);
+  });
+
+  it('the motion view tells how far each open dig is, and whether a crew is on it', () => {
+    const s = founded();
+    putRing(s);
+    const next = freeNeighbour(s, home);
+    ownSection(s, next, PLAYER);
+    applyCommand(s, { t: 'dig', sectionId: next, points: ringAt(s, next) });
+    run(s, 12);
+    applyCommand(s, { t: 'dig', sectionId: home, points: ringAt(s) });
+    run(s, 20);
+    const [there, here] = [s.digs[1]!, s.digs[2]!];
+    expect(buildMotionView(s).digs).toEqual([
+      { id: there.id, minutes: 32, working: true },
+      { id: here.id, minutes: 20, working: true },
+    ]);
+    returnSection(s, next, []);
+    run(s, 5);
+    expect(buildMotionView(s).digs).toEqual([
+      { id: there.id, minutes: 32, working: false },
+      { id: here.id, minutes: 25, working: true },
+    ]);
+    run(s, 100);
+    expect(buildMotionView(s).digs.map((d) => d.id)).toEqual([there.id]);
+  });
 });

@@ -1,5 +1,6 @@
 import type { GoodId } from '../data/goods';
 import type { Vec3 } from '../shared/vec3';
+import type { DigPlan } from '../sim/build/digTool';
 import type { RoadPlan } from '../sim/build/roadTool';
 import type { Command, CommandError, CommandResult } from '../sim/commands';
 import type { PeopleFilter, PeopleRow } from '../sim/views';
@@ -24,6 +25,8 @@ export interface SimClient {
   planRoad(sectionId: number, from: Vec3, to: Vec3): Promise<RoadPlan | CommandError>;
   /** The line of the road that a removal would take at a point; null when no road is near. */
   stretchAt(sectionId: number, at: Vec3): Promise<Vec3[] | null>;
+  /** What a stroke of the pen on a section would dig and cost, and what is wrong with it. */
+  planDig(sectionId: number, points: Vec3[]): Promise<DigPlan | CommandError>;
   /** The game as a 'PMO1.' code. */
   exportSave(): Promise<string>;
   /** Replaces the game with the one in a code; ok is false for a code that is not a save. */
@@ -99,6 +102,11 @@ export function createSimClient(worker: Worker): SimClient {
       ask(
         (id) => ({ t: 'stretchAt', id, sectionId, at }),
         (msg) => (msg.t === 'stretch' ? msg.points : undefined),
+      ),
+    planDig: (sectionId, points) =>
+      ask(
+        (id) => ({ t: 'planDig', id, sectionId, points }),
+        (msg) => (msg.t === 'digPlan' ? msg.plan : undefined),
       ),
     exportSave: () =>
       ask(

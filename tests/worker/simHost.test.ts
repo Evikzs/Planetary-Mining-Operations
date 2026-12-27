@@ -9,6 +9,9 @@ import { gridFor, hubDir } from '../../src/sim/build/sections';
 import type { Command } from '../../src/sim/commands';
 import { worldOf } from '../../src/sim/world/luna';
 import { cellDir, cellOf, GRID_SIZE } from '../../src/sim/world/roads';
+import { ringAt } from '../helpers/digs';
+import { HOME } from '../helpers/game';
+import { contested } from '../helpers/rivals';
 
 const codec = {
   exportCode: (file: SaveFile) => Promise.resolve(`PMO1.${JSON.stringify(file)}`),
@@ -190,6 +193,35 @@ describe('SimHost', () => {
     expect(h.posted.at(-1)).toEqual({ t: 'stretch', id: 11, points: null });
     await send({ t: 'removeRoad', sectionId, at: side });
     expect(roads()).toBe(before);
+  });
+
+  it('answers a dig plan with the price that the order then takes, and shows the dig', async () => {
+    const h = setup({ freeze: true });
+    await h.init();
+    await h.found();
+    // The host builds the same company as the helper, rivals beside it.
+    const points = ringAt(contested());
+    await h.host.handle({ t: 'planDig', id: 7, sectionId: HOME, points });
+    const answer = h.posted.at(-1);
+    if (answer?.t !== 'digPlan' || typeof answer.plan === 'string') throw new Error('no plan');
+    const { plan } = answer;
+    expect(plan).toMatchObject({ error: null, noPlot: null, closed: true });
+    const last = () => {
+      const [snap, world] = (['snapshot', 'world'] as const).map((t) =>
+        h.posted.filter((m) => m.t === t).at(-1),
+      );
+      if (snap?.t !== 'snapshot' || world?.t !== 'world') throw new Error('no views');
+      return { cash: snap.ui.cashCents, digs: world.world.digs };
+    };
+    const before = last();
+    await h.host.handle({ t: 'command', id: 8, cmd: { t: 'dig', sectionId: HOME, points } });
+    const after = last();
+    expect(before.cash - after.cash).toBe(plan.cents);
+    expect(after.digs).toMatchObject([
+      { points: plan.points, middle: plan.middle, kg: plan.kg, workMinutes: plan.minutes },
+    ]);
+    await h.host.handle({ t: 'planDig', id: 9, sectionId: HOME + 1, points });
+    expect(h.posted.at(-1)).toEqual({ t: 'digPlan', id: 9, plan: 'NOT_OWNED' });
   });
 
   it('answers people queries and quotes', async () => {

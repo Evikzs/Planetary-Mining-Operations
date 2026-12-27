@@ -10,12 +10,15 @@ import {
   type Skill,
 } from '../data/buildings';
 import { GOOD_IDS, type GoodId } from '../data/goods';
+import { strokeLength } from '../shared/dig';
 import type { Trip } from '../shared/trips';
 import type { Vec3 } from '../shared/vec3';
 import type { Alert } from './alerts';
 import { directTargets, takers, type Belt } from './build/belts';
 import { productionRateTph } from './build/production';
-import { storageCapKg } from './build/sections';
+import { digDone } from './build/digs';
+import { cityPlots } from './build/plots';
+import { groundOf, sectionState, storageCapKg, toDir } from './build/sections';
 import { formatGameDate, shiftAt } from './clock';
 import { contractCents, type Contract } from './contracts/contracts';
 import { totalKg, type Inventory } from './inventory';
@@ -112,6 +115,19 @@ export interface WorldView {
   /** Every company's roads between sections; a and b are the sections they join. */
   haulRoads: { id: number; a: number; b: number; points: Vec3[]; built: boolean }[];
   belts: { id: number; buildingId: number; points: Vec3[]; length: number }[];
+  /** Every trench, on whoever's ground. `workMinutes` ends with those of the plot inside. */
+  digs: {
+    id: number;
+    sectionId: number;
+    points: Vec3[];
+    closed: boolean;
+    /** The middle of the plot it makes; null for a plain trench. */
+    middle: Vec3 | null;
+    length: number;
+    kg: number;
+    workMinutes: number;
+    done: boolean;
+  }[];
   clientAssets: { plotId: number; asset: string }[];
   contractSites: { contractId: number; plotId: number }[];
   companies: {
@@ -194,6 +210,8 @@ export interface MotionView {
   }[];
   /** Haulers under way, everyone's. */
   hauls: ({ id: number; kind: HaulerKind } & HaulRun)[];
+  /** Digs not finished; nobody works on one whose section has no owner. */
+  digs: { id: number; minutes: number; working: boolean }[];
 }
 
 export interface UiSnapshot {
@@ -361,6 +379,7 @@ export function worldSignature(state: GameState): string {
     state.belts.flatMap((b) => (b.waypoints ? [b.id, b.waypoints] : [])),
     state.haulRoads.map((r) => [r.id, r.progress === 1]),
     state.clientAssets.length,
+    state.digs.map((d) => [d.id, digDone(d)]),
   ]);
 }
 
@@ -381,7 +400,7 @@ export function buildWorldView(state: GameState, version: number): WorldView {
       owner: ownerOf.get(s.id) ?? null,
       onAuction: onAuction.has(s.id),
     })),
-    plots: world.plots.map((p) => ({
+    plots: [...world.plots, ...cityPlots(state)].map((p) => ({
       id: p.id,
       sectionId: p.sectionId,
       kind: p.kind,
@@ -416,6 +435,20 @@ export function buildWorldView(state: GameState, version: number): WorldView {
       points: b.points,
       length: b.length,
     })),
+    digs: state.digs.map((d) => {
+      const ground = groundOf(state, d.sectionId);
+      return {
+        id: d.id,
+        sectionId: d.sectionId,
+        points: d.line.map((p) => toDir(ground, p)),
+        closed: d.closed,
+        middle: d.middle && toDir(ground, d.middle),
+        length: strokeLength(d),
+        kg: d.kg,
+        workMinutes: d.workMinutes,
+        done: digDone(d),
+      };
+    }),
     clientAssets: state.clientAssets.map((a) => ({ ...a })),
     contractSites: state.contracts
       .filter((c) => c.status === 'active' && c.plotId !== null)
@@ -450,6 +483,11 @@ export function buildMotionView(state: GameState): MotionView {
     ),
     hauls: state.haulers.flatMap(({ id, kind, run }) =>
       run ? [{ id, kind, ...run, hops: [...run.hops] }] : [],
+    ),
+    digs: state.digs.flatMap((d) =>
+      digDone(d)
+        ? []
+        : [{ id: d.id, minutes: d.minutes, working: !!sectionState(state, d.sectionId) }],
     ),
   };
 }

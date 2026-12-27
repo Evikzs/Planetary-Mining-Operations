@@ -1,5 +1,6 @@
 import type { GoodId } from '../data/goods';
 import type { Vec3 } from '../shared/vec3';
+import type { DigPlan } from '../sim/build/digTool';
 import type { RoadPlan } from '../sim/build/roadTool';
 import type { Command, CommandError, CommandResult } from '../sim/commands';
 import type { SimEvent } from '../sim/events';
@@ -69,6 +70,8 @@ export type ToWorker =
   /** What a road between two points would be; `stretchAt` asks for the one a removal would take. */
   | { t: 'planRoad'; id: number; sectionId: number; from: Vec3; to: Vec3 }
   | { t: 'stretchAt'; id: number; sectionId: number; at: Vec3 }
+  /** What a stroke of the pen would dig. */
+  | { t: 'planDig'; id: number; sectionId: number; points: Vec3[] }
   | { t: 'exportSave'; id: number }
   | { t: 'importSave'; id: number; code: string }
   | { t: 'newGame'; seed: number }
@@ -88,6 +91,7 @@ export type FromWorker =
   /** The plan, or why no road can go there. */
   | { t: 'roadPlan'; id: number; plan: RoadPlan | CommandError }
   | { t: 'stretch'; id: number; points: Vec3[] | null }
+  | { t: 'digPlan'; id: number; plan: DigPlan | CommandError }
   | { t: 'exportResult'; id: number; code: string }
   /** The answer to importSave and manualLoad. */
   | { t: 'loadResult'; id: number; ok: boolean; error?: string }
