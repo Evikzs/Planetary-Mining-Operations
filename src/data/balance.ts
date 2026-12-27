@@ -177,6 +177,26 @@ export const HAUL = {
 /** Haulers a garage has room for at its level. */
 export const haulerLimit = (level: number): number => HAUL.perGarage + level - 1;
 
+/** Trenches and the plots inside them. Lengths are in map units of 40 m. */
+export const DIG = {
+  width: 0.4,
+  depth: 0.15,
+  /** For each unit of length; the regolith costs its market price on top. */
+  kgPerUnit: 10_000,
+  centsPerUnit: 25_000,
+  minutesPerUnit: 10,
+  minLength: 1,
+  /** In one section, all its trenches together. */
+  maxLength: 60,
+  /** A closed trench with room inside for a circle of this radius makes a plot. */
+  plotRoom: 0.75,
+  plotCents: 500_000,
+  plotMinutes: 30,
+  /** In one section. */
+  maxPlots: 4,
+  fillCentsPerUnit: 20_000,
+} as const;
+
 export const MARKET = {
   meanReversion: 0.3,
   momentum: 0.1,
